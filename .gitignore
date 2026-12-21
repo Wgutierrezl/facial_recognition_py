@@ -10,3 +10,6 @@ __pycache__/
 *.db
 *.sqlite
 *.sqlite3
+!.env.example
+.ruff_cache/
+.coverage

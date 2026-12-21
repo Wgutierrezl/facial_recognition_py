@@ -1,0 +1,170 @@
+"""Composition root: wires outbound adapters into use cases.
+
+This is the only module that knows every concrete adapter. Tests build a
+Container with fakes (face recognizer, clock, in-memory engine) instead of
+patching modules.
+"""
+
+from __future__ import annotations
+
+from sqlalchemy import create_engine
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.adapters.outbound.aws.rekognition import RekognitionFaceRecognizer
+from app.adapters.outbound.excel.attendance_report import ExcelReportExporter
+from app.adapters.outbound.security.argon2_hasher import Argon2PasswordHasher
+from app.adapters.outbound.security.jwt_tokens import JwtTokenService
+from app.adapters.outbound.sqlalchemy.models import Base
+from app.adapters.outbound.sqlalchemy.repositories import (
+    SqlAlchemyAreaRepository,
+    SqlAlchemyAttendanceRepository,
+    SqlAlchemyPlaceRepository,
+    SqlAlchemyRoleRepository,
+    SqlAlchemyUserRepository,
+)
+from app.adapters.outbound.system.clock import SystemClock
+from app.application.ports import (
+    Clock,
+    FaceRecognizer,
+    PasswordHasher,
+    ReportExporter,
+    TokenService,
+)
+from app.application.use_cases.attendance import (
+    AttendanceQueries,
+    AttendanceReport,
+    RegisterEntrance,
+    RegisterExit,
+)
+from app.application.use_cases.catalog import AreaUseCases, PlaceUseCases, RoleUseCases
+from app.application.use_cases.face_collection import ManageFaceCollection
+from app.application.use_cases.users import LoginByFace, LoginManually, RegisterUser, UserQueries
+from app.config.settings import Settings
+
+
+class UnconfiguredFaceRecognizer:
+    """Placeholder when the face provider cannot be built.
+
+    The API still starts; only face features fail, with an explicit message.
+    """
+
+    def __init__(self, reason: str):
+        self.reason = reason
+
+    def _fail(self, *_args, **_kwargs):
+        raise RuntimeError(self.reason)
+
+    ensure_ready = reset = index_face = search_face = _fail
+
+
+def build_engine(settings: Settings) -> Engine:
+    url = settings.sqlalchemy_url
+    if url.startswith("sqlite"):
+        return create_engine(url, connect_args={"check_same_thread": False})
+
+    connect_args = {}
+    if settings.database_ssl_ca and settings.database_ssl_ca.exists():
+        connect_args["ssl"] = {"ca": str(settings.database_ssl_ca)}
+    return create_engine(
+        url, pool_pre_ping=True, pool_recycle=3600, connect_args=connect_args, echo=False
+    )
+
+
+def build_face_recognizer(settings: Settings) -> FaceRecognizer:
+    if settings.face_provider == "opencv":
+        # Local OpenCV YuNet + SFace adapter: planned (task T1b).
+        return UnconfiguredFaceRecognizer("FACE_PROVIDER=opencv is not available yet")
+    if not settings.rekognition_collection_id:
+        return UnconfiguredFaceRecognizer(
+            "REKOGNITION_COLLECTION_ID environment variable is not set"
+        )
+    return RekognitionFaceRecognizer(
+        settings.rekognition_collection_id,
+        settings.rekognition_region,
+        threshold=settings.rekognition_face_match_threshold,
+    )
+
+
+class Container:
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        engine: Engine | None = None,
+        face_recognizer: FaceRecognizer | None = None,
+        clock: Clock | None = None,
+        password_hasher: PasswordHasher | None = None,
+        token_service: TokenService | None = None,
+        report_exporter: ReportExporter | None = None,
+    ):
+        self.settings = settings
+        self.engine = engine or build_engine(settings)
+        self.session_factory = sessionmaker(bind=self.engine, autocommit=False, autoflush=False)
+        self.face_recognizer = face_recognizer or build_face_recognizer(settings)
+        self.clock = clock or SystemClock()
+        self.password_hasher = password_hasher or Argon2PasswordHasher()
+        self.token_service = token_service or JwtTokenService(
+            settings.jwt_secret_key,
+            algorithm=settings.jwt_algorithm,
+            expire_minutes=settings.jwt_expire_minutes,
+        )
+        self.report_exporter = report_exporter or ExcelReportExporter()
+
+    def init_database(self) -> None:
+        """Create missing tables (there are no migrations yet)."""
+        Base.metadata.create_all(bind=self.engine)
+
+    # --- Use case factories (one unit of work = one SQLAlchemy session) -----
+
+    def role_use_cases(self, session: Session) -> RoleUseCases:
+        return RoleUseCases(SqlAlchemyRoleRepository(session))
+
+    def area_use_cases(self, session: Session) -> AreaUseCases:
+        return AreaUseCases(SqlAlchemyAreaRepository(session))
+
+    def place_use_cases(self, session: Session) -> PlaceUseCases:
+        return PlaceUseCases(SqlAlchemyPlaceRepository(session))
+
+    def register_user(self, session: Session) -> RegisterUser:
+        return RegisterUser(
+            SqlAlchemyUserRepository(session), self.face_recognizer, self.password_hasher
+        )
+
+    def login_manually(self, session: Session) -> LoginManually:
+        return LoginManually(
+            SqlAlchemyUserRepository(session), self.password_hasher, self.token_service
+        )
+
+    def login_by_face(self, session: Session) -> LoginByFace:
+        return LoginByFace(
+            SqlAlchemyUserRepository(session), self.face_recognizer, self.token_service
+        )
+
+    def user_queries(self, session: Session) -> UserQueries:
+        return UserQueries(SqlAlchemyUserRepository(session))
+
+    def register_entrance(self, session: Session) -> RegisterEntrance:
+        return RegisterEntrance(
+            SqlAlchemyAttendanceRepository(session),
+            SqlAlchemyUserRepository(session),
+            self.face_recognizer,
+            self.clock,
+        )
+
+    def register_exit(self, session: Session) -> RegisterExit:
+        return RegisterExit(
+            SqlAlchemyAttendanceRepository(session),
+            SqlAlchemyUserRepository(session),
+            self.face_recognizer,
+            self.clock,
+        )
+
+    def attendance_queries(self, session: Session) -> AttendanceQueries:
+        return AttendanceQueries(SqlAlchemyAttendanceRepository(session), self.clock)
+
+    def attendance_report(self, session: Session) -> AttendanceReport:
+        return AttendanceReport(SqlAlchemyAttendanceRepository(session), self.report_exporter)
+
+    def face_collection(self) -> ManageFaceCollection:
+        return ManageFaceCollection(self.face_recognizer)

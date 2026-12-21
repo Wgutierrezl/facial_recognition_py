@@ -8,6 +8,7 @@ argon2-cffi
 sqlalchemy
 pillow
 pydantic
+pydantic-settings
 openpyxl
 pandas
 pymysql

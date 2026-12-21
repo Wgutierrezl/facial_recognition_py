@@ -156,6 +156,63 @@ El JWT, el rol y el `user_id` se almacenan con **`expo-secure-store`** (Keychain
 
 ---
 
+## Backend architecture (hexagonal)
+
+The backend follows ports and adapters. Dependencies point inward only; `tests/unit/test_architecture.py` enforces it.
+
+```mermaid
+flowchart LR
+    subgraph inbound[Inbound adapters]
+        HTTP[FastAPI routers<br/>adapters/inbound/http]
+    end
+    subgraph core[Core]
+        APP[Use cases + ports<br/>application]
+        DOM[Entities + rules + errors<br/>domain]
+    end
+    subgraph outbound[Outbound adapters]
+        SQL[SQLAlchemy repositories]
+        AWS[AWS Rekognition]
+        CV[OpenCV YuNet + SFace<br/>planned]
+        XLS[Excel openpyxl]
+        SEC[JWT jose / Argon2]
+        CLK[System clock]
+    end
+    CFG[config: Settings + Container<br/>composition root]
+    HTTP --> APP --> DOM
+    SQL -.implements.-> APP
+    AWS -.implements.-> APP
+    CV -.implements.-> APP
+    XLS -.implements.-> APP
+    SEC -.implements.-> APP
+    CLK -.implements.-> APP
+    CFG --> HTTP
+    CFG --> SQL
+    CFG --> AWS
+```
+
+| Layer | Package | May import |
+|---|---|---|
+| Domain | `app/domain` | Standard library only |
+| Application | `app/application` | Domain |
+| Adapters | `app/adapters/inbound/http`, `app/adapters/outbound/*` | Application, domain, their own framework |
+| Composition root | `app/config` (`settings.py`, `container.py`), `app/main.py` | Everything |
+
+Key decisions:
+
+- **Face recognition is a port** (`FaceRecognizer`: `ensure_ready`, `reset`, `index_face`, `search_face`). `FACE_PROVIDER` picks the adapter. Collection id, region and match threshold live in adapter settings, never in use cases. The Rekognition client is created lazily, once per process.
+- **Clock is a port**, so check-in/out rules are tested with a fixed time.
+- **Legacy HTTP contract is preserved.** The old controllers wrapped their own 404/401 errors in 500 responses (for example `500 "Internal Server Error (): 404: User not found"`). The routers reproduce those envelopes on purpose; `tests/api` pins them. Fixing them is a separate, explicit API change.
+- **Tables are created at startup** (FastAPI lifespan), not at import time.
+
+Known legacy bugs kept on purpose (see `tests/api/test_known_bugs.py`, marked `xfail`):
+
+1. Not-found and invalid-credential errors surface as HTTP 500 (or 400 for `getActualAttendance` and the report).
+2. Registration indexes the face before saving the user. If the insert fails (for example a duplicate `name`), the face stays in the gallery and blocks that face from registering again.
+3. Shifts crossing midnight cannot be closed (`registerExit` only looks at today's record) and `worked_hours` would be negative.
+4. `/api/roles`, `/api/areas`, `/api/places` create endpoints and `/api/rekognition/*` have no authentication.
+
+---
+
 ## Limitaciones de la arquitectura
 
 ### Sin sistema de migraciones (Alembic)
@@ -171,9 +228,9 @@ La solución correcta es Alembic con migraciones versionadas.
 
 El modelo `Place` almacena `latitude`, `longitude` y `radius_meters` con la intención de validar que el empleado esté físicamente en la sede al fichar. Esta validación **nunca se implementó** en `AttendanceService`. Los datos existen en la tabla pero no tienen efecto en el flujo de negocio.
 
-### `RekognitionService` sin singleton
+### ~~`RekognitionService` sin singleton~~ (resolved)
 
-`RekognitionService.__init__` crea un cliente `boto3` nuevo en cada instanciación. En el código actual, el servicio se instancia por request. Para producción real, debería ser un singleton inyectado o instanciarse una vez al arrancar la app.
+Resolved by the hexagonal refactor: `RekognitionFaceRecognizer` is built once by the composition root and creates its boto3 client lazily on first use.
 
 ### Sin CI/CD ni IaC
 
@@ -183,10 +240,10 @@ Los deploys a ECS fueron manuales (build de imagen → push a ECR → actualizac
 
 El Dockerfile de Expo en `facial_prod` no produce un artefacto distribuible para dispositivos móviles. Expo en producción requiere **EAS Build** (genera `.apk` / `.ipa`) y opcionalmente **EAS Update** para actualizaciones OTA. El frontend se usó exclusivamente vía Expo Go durante el demo.
 
-### CORS abierto
+### CORS (now configurable)
 
-`main.py` configura `allow_origins=["*"]`. En producción debería restringirse al dominio de CloudFront:
+CORS origins come from `CORS_ORIGINS` (comma-separated). When it is empty, development allows `"*"` and any other environment allows no cross-origin requests. Production should set the CloudFront domain:
 
-```python
-allow_origins=["https://d12eeav48qadl8.cloudfront.net"]
+```bash
+CORS_ORIGINS=https://d12eeav48qadl8.cloudfront.net
 ```
