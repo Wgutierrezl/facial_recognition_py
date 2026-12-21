@@ -12,7 +12,8 @@ Objective: refactor the FastAPI backend to hexagonal architecture with tests and
 
 ## Tasks
 - T1 · S1-S5, S7 · delegated writer (context backstop) · backend hexagonal refactor + tests · done 33d0cb0 (143 passed, 2 xfailed, ruff clean; `backend/.env.example` blocked by auto-mode deny rule, Walter creates it) · independent verifier PASS (73 differential HTTP scenarios identical to baseline, OpenAPI identical; advisories: compose bind-mount of recognition.db, SSL CA skipped if missing)
-- T1b · S5 (OpenCV adapter) · after T1, depends on its port · OpenCV YuNet + SFace adapter, embedding store, provider switch · pending
+- T1b · S5 (OpenCV adapter) · delegated writer · done ee2fd7e + docs (24 new tests with stubbed cv2; real-model run not done: model download needs Walter approval)
+- T1c · verifier advisories · inline · done c39b6cc (MySQL CA fail-fast, compose ./data volume; RED observed)
 - T2 · S6 · inline · GitHub Actions CI · done 6f2fdb3 (YAML parsed; docker build not run locally, runs in CI)
 - T3 · frontend refactor + redesign (feature folders, TanStack Query, typed API client, env URL, Jest + RNTL, new UI) · after backend refactor
 
@@ -21,3 +22,4 @@ Objective: refactor the FastAPI backend to hexagonal architecture with tests and
 - L2: Baseline `main` e8581f5. Layered backend (~1.2k lines services+controllers), no tests, hardcoded RDS host/region/collection, CORS "*", no Alembic, geofence fields unused (out of scope).
 - L3: Route T1 to one delegated writer because the parent session is past the long-context backstop; no parallel units.
 - L4 (2026-12-21, Walter verbatim): "Ok, vamos entonces con eso que ya comenzaste, en su rama de refacfor, y si, ya que vamos a hacer arquitectura hexagonal, lo tendremos tanto con el de aws de rekognition, como el de esos de herramientas que me ofreces gratis, par que no dependamos de uno solo, y una vez refactoricemos, ahi si, optaremos por un rediseño" → S5 rewritten (two adapters), T1b added, T3 now includes redesign after the refactor. Free provider chosen: OpenCV YuNet + SFace (Apache 2.0, CPU, commercial use OK).
+- L5 (2026-12-21): Verifier PASS on 33d0cb0. T1b added OpenCV adapter (Risk item 1: new face_embeddings table via create_all; item 5: opencv-python-headless, numpy). Advisories fixed in c39b6cc. Suite: 171 passed, 2 xfailed, ruff clean. Pending: `backend/.env.example` (Walter copies it), model download approval, push/PR (Walter's decision), T3 frontend.
