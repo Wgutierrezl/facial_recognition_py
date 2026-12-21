@@ -17,7 +17,6 @@ export interface UserCreate{
     name: string;
     email: string;
     password: string;
-    role_id:number
     area_id:number
     place_id:number
     file: ImageFile;
@@ -46,6 +45,6 @@ export interface LoginDTO{
 export interface SessionDTO{
     user_id:string;
     name:string;
-    rol:string;
+    role:string;
     token:string;
 }

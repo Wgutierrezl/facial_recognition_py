@@ -62,7 +62,6 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
       name: formData.name,
       email: formData.email,
       password: formData.password,
-      role_id: 2,
       area_id: formData.area,
       place_id: formData.sede,
       file: facialFile
