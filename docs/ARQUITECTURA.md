@@ -172,7 +172,7 @@ flowchart LR
     subgraph outbound[Outbound adapters]
         SQL[SQLAlchemy repositories]
         AWS[AWS Rekognition]
-        CV[OpenCV YuNet + SFace<br/>planned]
+        CV[OpenCV YuNet + SFace<br/>local, free]
         XLS[Excel openpyxl]
         SEC[JWT jose / Argon2]
         CLK[System clock]
@@ -188,6 +188,7 @@ flowchart LR
     CFG --> HTTP
     CFG --> SQL
     CFG --> AWS
+    CFG --> CV
 ```
 
 | Layer | Package | May import |
@@ -200,6 +201,7 @@ flowchart LR
 Key decisions:
 
 - **Face recognition is a port** (`FaceRecognizer`: `ensure_ready`, `reset`, `index_face`, `search_face`). `FACE_PROVIDER` picks the adapter. Collection id, region and match threshold live in adapter settings, never in use cases. The Rekognition client is created lazily, once per process.
+- **Two face providers, no lock-in.** `FACE_PROVIDER=rekognition` uses AWS Rekognition. `FACE_PROVIDER=opencv` runs locally and for free: OpenCV YuNet detects the face, SFace turns the largest face into a 128-float embedding, and the embedding is stored in the `face_embeddings` table (`face_id` UUID, `external_id`, `embedding` float32 bytes, `created_at`). A search returns the best cosine match at or above `OPENCV_COSINE_THRESHOLD` (default `0.363`, the SFace recommendation). Models are loaded on first use, so the API starts without them; `scripts/download_opencv_models.sh` fetches them from the official opencv_zoo. Face ids are provider-specific: switching providers means re-registering faces.
 - **Clock is a port**, so check-in/out rules are tested with a fixed time.
 - **Legacy HTTP contract is preserved.** The old controllers wrapped their own 404/401 errors in 500 responses (for example `500 "Internal Server Error (): 404: User not found"`). The routers reproduce those envelopes on purpose; `tests/api` pins them. Fixing them is a separate, explicit API change.
 - **Tables are created at startup** (FastAPI lifespan), not at import time.
