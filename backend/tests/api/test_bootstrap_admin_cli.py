@@ -46,13 +46,13 @@ def test_cli_creates_an_admin_who_can_use_admin_only_routes(container, photo, ca
     with TestClient(create_api(container, [])) as client:
         token = login(client, "root@example.com", "root-pass").json()["token"]
         response = client.post(
-            "/api/areas/createArea",
+            "/api/areas",
             json={"name": "Sales"},
             headers={"Authorization": f"Bearer {token}"},
         )
-        places = client.get("/api/places/getAllPlaces").json()
+        places = client.get("/api/places").json()
 
-    assert response.status_code == 200
+    assert response.status_code == 201
     assert places == [
         {
             "id": 1,
@@ -78,7 +78,7 @@ def test_cli_reports_a_registered_email_and_fails(container, photo, capsys):
     exit_code = bootstrap_admin.main(args(photo), container=container, password="pw")
 
     assert exit_code == 1
-    assert capsys.readouterr().err.strip() == "error: User with this email already exists"
+    assert capsys.readouterr().err.strip() == "error: A user with this email already exists"
 
 
 def test_cli_reports_a_missing_photo_and_fails(container, tmp_path, capsys):
@@ -106,7 +106,8 @@ def test_cli_reports_an_unavailable_face_provider_without_a_traceback(photo, cap
 
     assert exit_code == 1
     assert capsys.readouterr().err.strip() == (
-        "error: REKOGNITION_COLLECTION_ID environment variable is not set"
+        "error: Face recognition is not available: "
+        "REKOGNITION_COLLECTION_ID environment variable is not set"
     )
 
 

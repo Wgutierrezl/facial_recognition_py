@@ -52,6 +52,7 @@ from app.application.use_cases.users import (
     UserQueries,
 )
 from app.config.settings import Settings
+from app.domain.errors import FaceRecognitionUnavailableError
 
 
 class UnconfiguredFaceRecognizer:
@@ -67,7 +68,7 @@ class UnconfiguredFaceRecognizer:
         self.reason = reason
 
     def _fail(self, *_args, **_kwargs):
-        raise RuntimeError(self.reason)
+        raise FaceRecognitionUnavailableError(self.reason)
 
     ensure_ready = reset = index_face = search_face = _fail
 

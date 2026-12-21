@@ -177,9 +177,6 @@ class SqlAlchemyAttendanceRepository(_SqlAlchemyRepository):
         rows = self._query().filter(AttendanceModel.user_id == user_id).all()
         return [mappers.attendance_to_domain(r) for r in rows]
 
-    def list(self) -> list[Attendance]:
-        return [mappers.attendance_to_domain(r) for r in self._query().all()]
-
     def search(self, criteria: AttendanceFilter) -> list[Attendance]:
         query = self._query().join(AttendanceModel.user)
         if criteria.user_id:

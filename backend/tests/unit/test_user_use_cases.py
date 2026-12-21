@@ -20,6 +20,7 @@ from app.domain.errors import (
     NoFaceDetectedError,
     RoleNotFoundError,
     TooManyEnrollmentPhotosError,
+    UnknownFaceError,
     UserNotFoundError,
 )
 from tests.fakes import (
@@ -102,7 +103,7 @@ def test_register_user_with_taken_email_does_not_touch_faces(register, faces):
     with pytest.raises(EmailAlreadyRegisteredError) as error:
         register.execute(command(image=b"other-face"))
 
-    assert str(error.value) == "User with this email already exists"
+    assert str(error.value) == "A user with this email already exists"
     assert b"other-face" not in faces.faces
 
 
@@ -112,7 +113,7 @@ def test_register_user_with_known_face_is_rejected(register, users):
     with pytest.raises(FaceAlreadyRegisteredError) as error:
         register.execute(command(name="bob", image=b"alice-face"))
 
-    assert str(error.value) == "User with this face already exists"
+    assert str(error.value) == "A user with this face already exists"
     assert users.get_by_email("bob@example.com") is None
 
 
@@ -120,7 +121,7 @@ def test_register_user_without_face_creates_nothing(register, users):
     with pytest.raises(NoFaceDetectedError) as error:
         register.execute(command(image=b"no-face"))
 
-    assert str(error.value) == "No se detectó ningún rostro en la imagen"
+    assert str(error.value) == "No face detected in the image"
     assert users.list() == []
 
 
@@ -208,16 +209,16 @@ def test_login_by_face_returns_session(register, users, faces):
 
 
 def test_login_by_unknown_face_is_rejected(users, faces):
-    with pytest.raises(UserNotFoundError) as error:
+    with pytest.raises(UnknownFaceError) as error:
         LoginByFace(users, faces, FakeTokenService()).execute(b"stranger")
 
-    assert str(error.value) == "User not found"
+    assert str(error.value) == "Face not recognized"
 
 
 def test_login_by_face_indexed_without_user_is_rejected(users, faces):
     faces.index_face(b"orphan", "x")
 
-    with pytest.raises(UserNotFoundError):
+    with pytest.raises(UnknownFaceError):
         LoginByFace(users, faces, FakeTokenService()).execute(b"orphan")
 
 

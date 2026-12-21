@@ -21,6 +21,7 @@ from app.domain.errors import (
     LastAdminRoleError,
     MultiPhotoEnrollmentNotSupportedError,
     RoleNotFoundError,
+    UnknownFaceError,
     UserNotFoundError,
 )
 from app.domain.rules import ADMIN_ROLE, ensure_enrollment_photo_limit
@@ -105,7 +106,7 @@ class LoginByFace:
         face_id = self._faces.search_face(image)
         user = self._users.get_by_face_id(face_id) if face_id else None
         if user is None:
-            raise UserNotFoundError()
+            raise UnknownFaceError()
         return _session_for(user, self._tokens)
 
 

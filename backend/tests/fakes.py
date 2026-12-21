@@ -131,9 +131,6 @@ class InMemoryAttendanceRepository:
     def list_by_user(self, user_id):
         return [self._hydrate(r) for r in self.records.values() if r.user_id == user_id]
 
-    def list(self):
-        return [self._hydrate(r) for r in self.records.values()]
-
     def search(self, criteria: AttendanceFilter):
         self.last_filter = criteria
         result = []

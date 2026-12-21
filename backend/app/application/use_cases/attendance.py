@@ -19,6 +19,7 @@ from app.domain.errors import (
     FaceNotRecognizedError,
     MissingImageError,
     NoAttendanceForFiltersError,
+    NoAttendanceTodayError,
     NoOpenAttendanceError,
     UserNotFoundError,
 )
@@ -32,10 +33,10 @@ class _FaceCheck:
         self._users = users
         self._faces = faces
 
-    def verify(self, user_id: str, image: bytes, not_recognized_message: str) -> str:
+    def verify(self, user_id: str, image: bytes) -> str:
         face_id = self._faces.search_face(image)
         if not face_id:
-            raise FaceNotRecognizedError(not_recognized_message)
+            raise FaceNotRecognizedError()
 
         user = self._users.get_by_id(user_id)
         if user is None:
@@ -61,9 +62,7 @@ class RegisterEntrance:
         if image is None:
             raise MissingImageError()
 
-        face_id = self._face_check.verify(
-            user_id, image, FaceNotRecognizedError.default_message
-        )
+        face_id = self._face_check.verify(user_id, image)
 
         now = self._clock.now()
         ensure_no_entrance_today(self._attendances.find_by_user_and_date(user_id, now.date()))
@@ -100,7 +99,7 @@ class RegisterExit:
         if open_attendance is None:
             raise NoOpenAttendanceError()
 
-        self._face_check.verify(user_id, image, "we dont rekognition your face id")
+        self._face_check.verify(user_id, image)
 
         exit_time = now.time()
         return self._attendances.update(
@@ -120,12 +119,15 @@ class AttendanceQueries:
     def by_user(self, user_id: str) -> list[Attendance]:
         return self._attendances.list_by_user(user_id)
 
-    def all(self) -> list[Attendance]:
-        return self._attendances.list()
+    def search(self, criteria: AttendanceFilter) -> list[Attendance]:
+        return self._attendances.search(criteria)
 
-    def current(self, user_id: str) -> Attendance | None:
+    def current(self, user_id: str) -> Attendance:
         """Today's attendance of the user, open or closed."""
-        return self._attendances.find_by_user_and_date(user_id, self._clock.today())
+        attendance = self._attendances.find_by_user_and_date(user_id, self._clock.today())
+        if attendance is None:
+            raise NoAttendanceTodayError()
+        return attendance
 
 
 class AttendanceReport:

@@ -12,9 +12,9 @@ app/
 ├── application/
 │   ├── ports.py            # Repository, FaceRecognizer, PasswordHasher, TokenService, ReportExporter, Clock
 │   ├── dto.py              # Commands, filters, read models
-│   └── use_cases/          # catalog, users, attendance, face_collection
+│   └── use_cases/          # catalog, users, attendance, bootstrap, face_collection
 ├── adapters/
-│   ├── inbound/http/       # FastAPI routers, schemas, auth/role dependencies, legacy error envelopes
+│   ├── inbound/http/       # FastAPI routers, schemas, auth/role dependencies, error mapping
 │   └── outbound/
 │       ├── sqlalchemy/     # ORM models (legacy schema), mappers, repositories
 │       ├── aws/            # AWS Rekognition FaceRecognizer
@@ -38,36 +38,45 @@ Dependency rule: `domain` ← `application` ← `adapters` ← `config`. Only `c
 
 All endpoints use the `/api` prefix, except `/health`. Swagger UI: `http://localhost:8000/docs`.
 
-| Method | Path | Auth | Body | Response |
-|---|---|---|---|---|
-| `POST` | `/api/users/registerUser` | No | multipart: `name`, `email`, `password`, `area_id`, `place_id`, `file` (`role_id` is accepted but ignored: new users are always `employee`), optional `extra_files` (up to 2, `opencv` provider only) | `UserResponse` |
-| `POST` | `/api/users/searchUserByFace` | No | multipart: `image` | `SessionData` |
-| `POST` | `/api/users/loginManually` | No | JSON: `{ email, password }` | `SessionData` |
-| `GET` | `/api/users/getAllUsers` | JWT · admin | — | `UserResponse[]` |
-| `GET` | `/api/users/getProfile` | JWT | — | `UserResponse` |
-| `GET` | `/api/users/getUserById/{user_id}` | JWT · admin | — | `UserResponse` |
-| `PUT` | `/api/users/updateUserRole/{user_id}` | JWT · admin | JSON: `{ role_id }` | `UserResponse`. 404 `User not found` / `Role not found`; 400 `An admin's role can only be changed with the server command line` (admins cannot demote each other; see *Changing an admin's role*). The new role applies from the user's next login (the role travels in the JWT). |
-| `POST` | `/api/attendance/registerEntrance` | JWT | multipart: `place_id`, `image` | `AttendanceResponse` |
-| `POST` | `/api/attendance/registerExit` | JWT | multipart: `image` | `AttendanceResponse` |
-| `GET` | `/api/attendance/getMyAttendance` | JWT | — | `AttendanceResponse[]` |
-| `GET` | `/api/attendance/getAttendanceByUserId/{user_id}` | JWT · admin | — | `AttendanceResponse[]` |
-| `GET` | `/api/attendance/getAllAttendance` | JWT · admin | — | `AttendanceResponse[]` |
-| `GET` | `/api/attendance/getActualAttendance` | JWT | — | `AttendanceResponse` |
-| `POST` | `/api/attendance/createReportAttendance` | JWT · admin | JSON: `{ user_id?, place_id?, area_id?, start_date?, end_date? }` | `.xlsx` file |
-| `POST` | `/api/areas/createArea` | JWT · admin | JSON: `{ name }` | `AreaResponse` |
-| `GET` | `/api/areas/getAreaById/{area_id}` | No | — | `AreaResponse` |
-| `GET` | `/api/areas/getAllAreas` | No | — | `AreaResponse[]` |
-| `POST` | `/api/places/createPlace` | JWT · admin | JSON: `{ name, latitude, longitude, radius_meters }` | `PlaceResponse` |
-| `GET` | `/api/places/getPlaceById/{place_id}` | No | — | `PlaceResponse` |
-| `GET` | `/api/places/getAllPlaces` | No | — | `PlaceResponse[]` |
-| `POST` | `/api/roles/createRole` | JWT · admin | JSON: `{ name }` | `RoleResponse` |
-| `GET` | `/api/roles/getRoleById/{role_id}` | No | — | `RoleResponse` |
-| `GET` | `/api/roles/getAllRoles` | No | — | `RoleResponse[]` |
-| `POST` | `/api/rekognition/createCollection` | JWT · admin | — | `{ message, status }` |
-| `DELETE` | `/api/rekognition/deleteCollection` | JWT · admin | — | `{ message, status }` |
-| `GET` | `/health` | No | — | `{ "status": "ok" }` |
+Swagger documents every operation with examples and its error responses, so it is the reference; this table is the overview.
 
-`SessionData` is `{ user_id, name, rol, token }`. Error envelopes are legacy and intentionally preserved (several "not found" cases return 500); `tests/api` documents every one of them.
+| Method | Path | Auth | Body or query | Success |
+|---|---|---|---|---|
+| `POST` | `/api/auth/register` | No | multipart: `name`, `email`, `password`, `area_id`, `place_id`, `file`, optional `extra_files` (up to 2, `opencv` provider only). New users are always `employee`. | `201` `UserResponse` |
+| `POST` | `/api/auth/login` | No | JSON: `{ email, password }` | `200` `SessionResponse` |
+| `POST` | `/api/auth/login/face` | No | multipart: `image` | `200` `SessionResponse` |
+| `GET` | `/api/users` | JWT · admin | — | `200` `UserResponse[]` |
+| `GET` | `/api/users/me` | JWT | — | `200` `UserResponse` |
+| `GET` | `/api/users/{user_id}` | JWT · admin | — | `200` `UserResponse` |
+| `PATCH` | `/api/users/{user_id}/role` | JWT · admin | JSON: `{ role_id }` | `200` `UserResponse`. Admins cannot change another admin's role (see *Changing an admin's role*); the new role applies from the user's next login. |
+| `POST` | `/api/attendance/check-in` | JWT | multipart: `place_id`, `image` | `201` `AttendanceResponse` |
+| `POST` | `/api/attendance/check-out` | JWT | multipart: `image` | `200` `AttendanceResponse` |
+| `GET` | `/api/attendance/me` | JWT | — | `200` `AttendanceResponse[]` |
+| `GET` | `/api/attendance/me/current` | JWT | — | `200` `AttendanceResponse` (today's, open or closed) |
+| `GET` | `/api/attendance` | JWT · admin | query: `user_id`, `place_id`, `area_id`, `from`, `to` (all optional, dates `YYYY-MM-DD`) | `200` `AttendanceResponse[]` |
+| `GET` | `/api/attendance/report` | JWT · admin | same query as above | `200` `.xlsx` file |
+| `GET` / `POST` | `/api/roles` | GET no · POST JWT · admin | JSON: `{ name }` | `200` `RoleResponse[]` / `201` `RoleResponse` |
+| `GET` / `POST` | `/api/areas` | GET no · POST JWT · admin | JSON: `{ name }` | `200` `AreaResponse[]` / `201` `AreaResponse` |
+| `GET` / `POST` | `/api/places` | GET no · POST JWT · admin | JSON: `{ name, latitude, longitude, radius_meters }` | `200` `PlaceResponse[]` / `201` `PlaceResponse` |
+| `GET` | `/health` | No | — | `200` `{ "status": "ok" }` |
+
+`SessionResponse` is `{ user_id, name, role, token }`. Send the token as `Authorization: Bearer <token>`.
+
+### Errors
+
+Every error body is `{ "detail": "<message>" }`. Lists never fail when empty: they return `200 []`.
+
+| Status | When | Example `detail` |
+|---|---|---|
+| `400` | A business rule is broken | `You already checked in today at 08:01:12` |
+| `401` | No token, bad token, wrong password, or unknown face at login | `Not authenticated`, `Invalid email or password`, `Face not recognized` |
+| `403` | The token's role is not allowed | `You don't have permission to perform this action` |
+| `404` | The user, role, area, place or record does not exist | `User not found`, `You have not checked in today` |
+| `409` | It already exists | `A user with this email already exists`, `An item named 'Sales' already exists` |
+| `422` | Invalid input, or no face in the photo | `No face detected in the image` |
+| `503` | The face provider is not configured (the reason goes to the server log) | `Face recognition is not available` |
+
+The status of each domain error comes from its base class in `app/domain/errors.py`; `app/adapters/inbound/http/errors.py` maps them, so routers never catch domain errors.
 
 ---
 
@@ -111,7 +120,7 @@ All endpoints use the `/api` prefix, except `/health`. Swagger UI: `http://local
 
 The `opencv` adapter detects faces with OpenCV YuNet, keeps the largest face, computes a 128-float SFace embedding and stores it (float32 bytes) with a new UUID face id. A search returns the stored face with the highest cosine similarity when it is at or above `OPENCV_COSINE_THRESHOLD`.
 
-Multi-photo enrollment: `registerUser` accepts up to 2 `extra_files` besides `file` (3 photos in total). With `opencv`, every extra photo must match the main one (otherwise `400 The extra photos must show the same person as the main photo`), all embeddings are stored concatenated in the face id's single row, and a search matches the best photo of each face. In a test on real webcam photos, 3 enrollment photos raised the hit rate from about 97% to about 99.7% with no false positives. With `rekognition`, extra photos are rejected with `400 Extra photos are not supported by the configured face provider` (it would need Rekognition user vectors). More than 2 extras returns `400 You can upload at most 2 extra photos`. Rows written with several photos cannot be read by versions before this feature, so do not roll back across it with multi-photo users in the table. An image that cannot be decoded counts as "no face". `deleteCollection` empties the table; `createCollection` loads and checks the models.
+Multi-photo enrollment: `POST /api/auth/register` accepts up to 2 `extra_files` besides `file` (3 photos in total). With `opencv`, every extra photo must match the main one (otherwise `400 The extra photos must show the same person as the main photo`), all embeddings are stored concatenated in the face id's single row, and a search matches the best photo of each face. In a test on real webcam photos, 3 enrollment photos raised the hit rate from about 97% to about 99.7% with no false positives. With `rekognition`, extra photos are rejected with `400 Extra photos are not supported by the configured face provider` (it would need Rekognition user vectors). More than 2 extras returns `400 You can upload at most 2 extra photos`. Rows written with several photos cannot be read by versions before this feature, so do not roll back across it with multi-photo users in the table. An image that cannot be decoded counts as "no face".
 
 Download the models once (they are not committed; the script writes a `.gitignore` inside `backend/models/`):
 
@@ -158,7 +167,7 @@ The password comes from `BOOTSTRAP_ADMIN_PASSWORD` or is prompted for; it is nev
 
 ### Changing an admin's role
 
-Through the API an admin can promote users (`PUT /api/users/updateUserRole/{user_id}`) but never change another admin's role, so admins cannot remove each other. Demote an admin from the server instead; it refuses to remove the last admin:
+Through the API an admin can promote users (`PATCH /api/users/{user_id}/role`) but never change another admin's role, so admins cannot remove each other. Demote an admin from the server instead; it refuses to remove the last admin:
 
 ```bash
 cd backend
@@ -182,7 +191,7 @@ pytest -q --cov=app --cov-report=term-missing
 |---|---|---|
 | Unit | `tests/unit` | Domain rules, every use case with in-memory fakes (`tests/fakes.py`: repositories, `FakeFaceRecognizer`, `FixedClock`, hasher, tokens, exporter), outbound adapters with stubs (Rekognition client stub, JWT, Argon2, Excel), settings, dependency rule. |
 | Integration | `tests/integration` | SQLAlchemy repositories on in-memory SQLite, including report filters and legacy schema names. |
-| API | `tests/api` | HTTP contract through `TestClient`: routes, fields, response shapes, status codes and error messages, characterized against the pre-refactor code (`main` @ `e8581f5`). Known legacy bugs are `xfail` tests in `test_known_bugs.py`. |
+| API | `tests/api` | HTTP contract through `TestClient`: routes, fields, response shapes, status codes and error messages, plus the server commands. Known bugs not fixed yet are `xfail` tests in `test_known_bugs.py`. |
 
 No test calls AWS or the network. API tests build the app with `create_api(Container(settings, engine=<in-memory>, face_recognizer=FakeFaceRecognizer()))`.
 
