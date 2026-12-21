@@ -12,7 +12,7 @@ app/
 ├── application/
 │   ├── ports.py            # Repository, FaceRecognizer, PasswordHasher, TokenService, ReportExporter, Clock
 │   ├── dto.py              # Commands, filters, read models
-│   └── use_cases/          # catalog, users, attendance, bootstrap, face_collection
+│   └── use_cases/          # catalog, users, attendance, bootstrap, face_gallery
 ├── adapters/
 │   ├── inbound/http/       # FastAPI routers, schemas, auth/role dependencies, error mapping
 │   └── outbound/
@@ -27,6 +27,7 @@ app/
 │   └── container.py        # Composition root: wires adapters into use cases
 ├── main.py                 # ASGI entry point (uvicorn app.main:app)
 ├── bootstrap_admin.py      # CLI: create the first admin
+├── reset_face_gallery.py   # CLI: delete every registered face
 └── set_user_role.py        # CLI: change a user's role, including demoting an admin
 ```
 
@@ -175,6 +176,18 @@ python -m app.set_user_role --email jane@example.com --role employee
 ```
 
 The change applies from the user's next login: a demoted admin keeps admin access until their current token expires (`JWT_EXPIRE_MINUTES`). Email and role name must match exactly (case-sensitive). With Docker Compose: `docker compose run --rm backend python -m app.set_user_role ...`; run `--help` for the options.
+
+
+### Resetting the face gallery
+
+There is no endpoint to delete faces. To empty the gallery (the Rekognition collection, or the `face_embeddings` table with `opencv`), run on the server:
+
+```bash
+cd backend
+python -m app.reset_face_gallery --yes
+```
+
+User accounts stay, but nobody can log in or check in by face until they enroll again. Without `--yes` it changes nothing. Registration creates the gallery when needed, so there is no "create" command.
 
 ---
 

@@ -5,12 +5,13 @@ from __future__ import annotations
 from app.application.ports import FaceRecognizer
 
 
-class ManageFaceCollection:
+class ResetFaceGallery:
+    """Delete every registered face. Users keep their accounts but cannot use
+    face login or check-in until their face is enrolled again."""
+
     def __init__(self, faces: FaceRecognizer):
         self._faces = faces
 
-    def create(self) -> None:
-        self._faces.ensure_ready()
-
-    def delete(self) -> bool:
+    def execute(self) -> bool:
+        """Return whether the gallery held anything."""
         return self._faces.reset()

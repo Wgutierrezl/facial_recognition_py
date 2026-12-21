@@ -43,7 +43,7 @@ from app.application.use_cases.attendance import (
 )
 from app.application.use_cases.bootstrap import BootstrapAdmin
 from app.application.use_cases.catalog import AreaUseCases, PlaceUseCases, RoleUseCases
-from app.application.use_cases.face_collection import ManageFaceCollection
+from app.application.use_cases.face_gallery import ResetFaceGallery
 from app.application.use_cases.users import (
     ChangeUserRole,
     LoginByFace,
@@ -218,5 +218,5 @@ class Container:
     def attendance_report(self, session: Session) -> AttendanceReport:
         return AttendanceReport(SqlAlchemyAttendanceRepository(session), self.report_exporter)
 
-    def face_collection(self) -> ManageFaceCollection:
-        return ManageFaceCollection(self.face_recognizer)
+    def reset_face_gallery(self) -> ResetFaceGallery:
+        return ResetFaceGallery(self.face_recognizer)

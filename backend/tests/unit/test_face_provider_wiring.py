@@ -76,4 +76,4 @@ def test_container_stores_opencv_embeddings_in_its_own_database():
     container.init_database()
 
     assert isinstance(container.face_recognizer, OpenCvFaceRecognizer)
-    assert container.face_collection().delete() is False  # empty face_embeddings table
+    assert container.reset_face_gallery().execute() is False  # empty face_embeddings table
