@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -30,19 +30,17 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
 }) => {
   const cameraRef = useRef<CameraView>(null);
 
-  // ✅ Usar el hook useCameraPermissions en lugar de la función
   const [permission, requestPermission] = useCameraPermissions();
 
   const [state, setState] = useState<VerificationState>('scanning');
   const [cameraReady, setCameraReady] = useState(false);
   const [canCapture, setCanCapture] = useState(false);
 
-  // 📸 Captura manual
+  // Manual capture
   const captureFace = async () => {
     try {
       // Verificación más robusta
       if (!cameraRef.current) {
-        console.error('Camera ref is null');
         Alert.alert('Error', 'Cámara no inicializada');
         setState('error');
         return;
@@ -60,7 +58,6 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
 
       // Verificar nuevamente antes de capturar
       if (!cameraRef.current) {
-        console.error('Camera ref lost during loading');
         setState('error');
         Alert.alert('Error', 'Se perdió la referencia de la cámara');
         return;
@@ -89,14 +86,13 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
         onSuccess(logUser);
       }, 500);
 
-    } catch (error) {
-      console.error('Error al capturar:', error);
+    } catch {
       setState('error');
       Alert.alert('Error', 'No se pudo capturar el rostro');
     }
   };
 
-  // ⏳ Cargando permisos
+  // Waiting for the camera permission
   if (!permission) {
     return (
       <Modal visible transparent animationType="fade">
@@ -157,7 +153,6 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
                 facing="front"
                 style={styles.camera}
                 onCameraReady={() => {
-                  console.log('Camera ready');
                   setCameraReady(true);
                   setTimeout(() => setCanCapture(true), 1500);
                 }}

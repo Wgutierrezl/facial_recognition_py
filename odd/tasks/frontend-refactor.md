@@ -12,7 +12,7 @@ Checks: no test runner in the app; every task gates on `npx tsc --noEmit` (green
 ## Tasks
 
 - [x] T1 (S1, inline): remove Expo template leftovers (explore, modal, parallax, collapsible, external-link, hello-wave, haptic-tab, themed-*, icon-symbol*, use-theme-color, constants/theme, reset-project script) and unused imports in layouts.
-- [ ] T2 (S1, inline): strip dead code: debug `console.*`, unused imports/exports, the unreachable facial-login branch in `app/(tabs)/index.tsx`, commented-out code, dead style keys.
+- [x] T2 (S1, inline): strip dead code: debug `console.*`, unused imports/exports, the unreachable facial-login branch in `app/(tabs)/index.tsx`, commented-out code, dead style keys.
 - [ ] T3 (S1, inline): shared theme tokens (colors) and common style blocks.
 - [ ] T4 (S1, inline): shared UI components and `utils/date.ts` / `utils/attendance.ts`.
 - [ ] T5 (S1, inline): unified API layer (error helper, image FormData helper, typed models).
@@ -25,3 +25,5 @@ Checks: no test runner in the app; every task gates on `npx tsc --noEmit` (green
 
 - L1 (2026-12-21): "Oye, mientras, ve revisando el frontend, y si puedes, ve metiéndole un refacfor, porque también esta sucio"
 - L2: read-only audit done. Baseline: tsc green, lint 0 errors / 20 warnings.
+- L3: T1 done in ca8f90a-amended (template files, `typecheck` script added).
+- L4: T2 done together with most of T5, because the dead code lived in the API layer: `toApiError`, `imagePart` and `MULTIPART` helpers in `api_function.ts`; `role_functions.ts`, `GetAttendanceByUserId`, `getUserId`, `skipAuth` and unused context members removed; models typed (`ImageFile`, `work_date: string`, `total_hours: number`). Each function keeps its swallow-or-throw contract. Copy change: every "no response" error now reads "No se pudo conectar con el servidor. Verifica tu conexión.". tsc green, lint 0 errors / 2 warnings (both exhaustive-deps; the EmployeeDashboard one is the T9 interval bug).

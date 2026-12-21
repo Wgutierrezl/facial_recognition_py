@@ -23,18 +23,13 @@ export interface UserCreate{
 }
 
 export interface LogUser {
-  image: {
-    uri: string;
-    name: string;
-    type: string;
-  };
+  image: ImageFile;
 }
 
 export interface ImageFile {
   uri: string;
   type?: string;
   name?: string;
-  fileName?: string; // Algunos componentes usan fileName en lugar de name
 }
 
 export interface LoginDTO{

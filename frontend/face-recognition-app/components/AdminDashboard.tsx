@@ -3,8 +3,8 @@ import { View, Text, TouchableOpacity, ScrollView, TextInput, Alert } from 'reac
 import { useAdminContext } from './context/AdminContext';
 import { useAuthContext } from './context/AuthContext';
 import { useAttendanceContext } from './context/AttendanceContext';
-import { AreaCreate, AreaResponse } from '@/functions/models/area';
-import { PlaceCreate, PlaceResponse } from '@/functions/models/place';
+import { AreaCreate } from '@/functions/models/area';
+import { PlaceCreate } from '@/functions/models/place';
 import { UserResponse } from '@/functions/models/user';
 import {
   LogOut,
@@ -20,7 +20,6 @@ import {
 } from 'lucide-react-native';
 import { styles } from '@/styles/AdminDashboardStyles';
 import { AttendanceFilter, AttendanceResponse } from '@/functions/models/attendance';
-import { GetAllAttendance } from '@/functions/attendance_functions';
 
 interface AdminDashboardProps {
   user: UserResponse;
@@ -50,11 +49,9 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
     const loadData=async() =>{
       try {
         const response=await getAllAttendances()
-        setAllAttendances(response ?? []);
-
-        const usersData = await getUsers();
-        console.log('✅ Usuarios cargados:', usersData);
-      } catch (error) {
+        setAllAttendances(response);
+        await getUsers();
+      } catch {
         Alert.alert('Error', 'No se pudieron cargar las asistencias');
       }
     }
@@ -63,7 +60,6 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
 
   const employees = useMemo(() => {
     const emps = users.filter((u) => u.role.name === 'employee');
-    console.log('👥 Empleados filtrados:', emps.length, emps);
     return emps;
   }, [users]);
 
@@ -79,8 +75,6 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
     }
 
     if (filterEmployee) {
-      console.log('🔍 Filtrando por empleado:', filterEmployee);
-      console.log('📋 Total asistencias antes de filtrar:', filtered.length);
       
       filtered = filtered.filter((att) => {
         const attUserId = String(att.user.user_id);
@@ -88,13 +82,11 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
         const match = attUserId === filterEmpId;
         
         if (match) {
-          console.log('✅ Match encontrado:', att.user.name, attUserId);
         }
         
         return match;
       });
       
-      console.log('📊 Registros filtrados:', filtered.length);
     }
 
     if (filterDateStart) {
@@ -198,13 +190,11 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
     });
 };
 
-  // 🔥 Función helper para obtener el nombre del empleado seleccionado
+  // Name of the employee selected in the filter
   const getSelectedEmployeeName = () => {
     if (!filterEmployee) return "Todos los empleados";
     
     const selected = employees.find(e => String(e.user_id) === String(filterEmployee));
-    console.log('🔍 Buscando empleado con ID:', filterEmployee);
-    console.log('🔍 Empleado encontrado:', selected);
     
     return selected?.name || "Todos los empleados";
   };
@@ -480,13 +470,11 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
               )}
             </View>
 
-            {/* Empleado - 🔥 COMPONENTE ARREGLADO */}
+            {/* Empleado */}
             <View style={styles.filterField}>
               <Text style={styles.filterFieldLabel}>Empleado</Text>
               <TouchableOpacity
                 onPress={() => {
-                  console.log('🔥 Toggle employee picker');
-                  console.log('👥 Empleados disponibles:', employees.length);
                   setShowEmployeePicker(!showEmployeePicker);
                 }}
                 style={styles.filterPickerButton}
@@ -500,7 +488,6 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
                   <TouchableOpacity
                     key="employee-all"
                     onPress={() => {
-                      console.log('✅ Deseleccionando empleado');
                       setFilterEmployee(undefined);
                       setShowEmployeePicker(false);
                     }}
@@ -512,11 +499,6 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
                     <TouchableOpacity
                       key={emp.user_id || `employee-${index}`}
                       onPress={() => {
-                        console.log('✅ Empleado seleccionado:', {
-                          id: emp.user_id,
-                          name: emp.name,
-                          tipo: typeof emp.role.name
-                        });
                         setFilterEmployee(emp.user_id);
                         setShowEmployeePicker(false);
                       }}

@@ -1,4 +1,3 @@
-
 import * as SecureStore from 'expo-secure-store';
 
 class StorageService {
@@ -32,10 +31,6 @@ class StorageService {
 
   static async saveUserId(userId:string){
     await SecureStore.setItemAsync(StorageService.USERID_KEY,userId)
-  }
-
-  static async getUserId(){
-    return await SecureStore.getItemAsync(StorageService.USERID_KEY)
   }
 
   static async removeUserId() {

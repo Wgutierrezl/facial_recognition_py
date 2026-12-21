@@ -1,94 +1,53 @@
 import React, { createContext, useContext, ReactNode } from 'react';
 import { Alert } from 'react-native';
 
-import { AreaCreate } from '@/functions/models/area';
+import { AreaCreate, AreaResponse } from '@/functions/models/area';
 import { PlaceCreate, PlaceResponse } from '@/functions/models/place';
 import { AttendanceResponse } from '@/functions/models/attendance';
-
 import { CreatePlace } from '@/functions/place_functions';
 import { CreateArea } from '@/functions/area_functions';
-import {
-  GetAllAttendance,
-  GetAttendanceByUserId,
-} from '@/functions/attendance_functions';
-
-/* =======================
-   CONTEXT TYPES
-======================= */
+import { GetAllAttendance } from '@/functions/attendance_functions';
 
 interface AdminContextType {
   addPlace: (data: PlaceCreate) => Promise<PlaceResponse | void>;
-  addArea: (data: AreaCreate) => Promise<AreaCreate | void>;
-  getAttendancesByUser: (userId: string) => Promise<AttendanceResponse[]>;
+  addArea: (data: AreaCreate) => Promise<AreaResponse | void>;
   getAllAttendances: () => Promise<AttendanceResponse[]>;
 }
 
 const AdminContext = createContext<AdminContextType | undefined>(undefined);
 
-/* =======================
-   PROVIDER
-======================= */
-
-interface AdminProviderProps {
-  children: ReactNode;
-}
-
-export const AdminProvider = ({ children }: AdminProviderProps) => {
+export const AdminProvider = ({ children }: { children: ReactNode }) => {
   const addPlace = async (data: PlaceCreate): Promise<PlaceResponse | void> => {
     try {
       return await CreatePlace(data);
     } catch (error: any) {
-      Alert.alert(`Error al crear sede: ${error.message}`)
+      Alert.alert(`Error al crear sede: ${error.message}`);
     }
   };
 
-  const addArea = async (data: AreaCreate): Promise<AreaCreate | void> => {
+  const addArea = async (data: AreaCreate): Promise<AreaResponse | void> => {
     try {
       return await CreateArea(data);
     } catch (error: any) {
-      Alert.alert(`Error al crear área: ${error.message}`)
-    }
-  };
-
-  const getAttendancesByUser = async (
-    userId: string
-  ): Promise<AttendanceResponse[]> => {
-    try {
-      const response = await GetAttendanceByUserId(userId);
-      return response ?? [];
-    } catch (error: any) {
-      Alert.alert(`Error al obtener asistencias: ${error.message}`)
-      return [];
+      Alert.alert(`Error al crear área: ${error.message}`);
     }
   };
 
   const getAllAttendances = async (): Promise<AttendanceResponse[]> => {
     try {
-      const response = await GetAllAttendance();
-      return response ?? [];
+      return await GetAllAttendance();
     } catch (error: any) {
-      Alert.alert(`Error al obtener asistencias: ${error.message}`)
+      Alert.alert(`Error al obtener asistencias: ${error.message}`);
       return [];
     }
   };
 
   return (
-    <AdminContext.Provider
-      value={{
-        addPlace,
-        addArea,
-        getAttendancesByUser,
-        getAllAttendances,
-      }}
-    >
+    <AdminContext.Provider value={{ addPlace, addArea, getAllAttendances }}>
       {children}
     </AdminContext.Provider>
   );
 };
-
-/* =======================
-   HOOK
-======================= */
 
 export const useAdminContext = () => {
   const context = useContext(AdminContext);

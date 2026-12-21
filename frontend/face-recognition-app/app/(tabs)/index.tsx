@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Alert } from 'react-native';
 import { useAuthContext, AuthProvider } from '@/components/context/AuthContext';
 import { AdminProvider } from '@/components/context/AdminContext';
 import { AttendanceProvider, useAttendanceContext } from '@/components/context/AttendanceContext';
@@ -9,9 +10,8 @@ import EmployeeDashboard from '@/components/EmployeeDashboard';
 import SiteSelection from '@/components/SiteSelection';
 import FacialVerification from '@/components/FacialVerification';
 import EmployeeHistory from '@/components/EmployeeHistory';
-import { UserResponse, LogUser } from '@/functions/models/user';
+import { LogUser } from '@/functions/models/user';
 import StorageService from '@/functions/storage';
-import { Alert } from 'react-native';
 
 type Screen =
   | 'login'
@@ -25,21 +25,16 @@ type Screen =
 type ActionType = 'entrada' | 'salida';
 
 function AppContent() {
-  const { currentUser, logout, loginWithFacial } = useAuthContext();
+  const { currentUser, logout } = useAuthContext();
   const { markEntry, markExit } = useAttendanceContext();
-  
+
   const [currentScreen, setCurrentScreen] = useState<Screen>('login');
   const [pendingAction, setPendingAction] = useState<ActionType | null>(null);
   const [selectedPlaceId, setSelectedPlaceId] = useState<number | null>(null);
-  const [facialVerificationMode, setFacialVerificationMode] = useState<'login' | 'attendance'>('login');
 
   const handleLogin = async () => {
     const role = await StorageService.getRole();
-    if (role === 'employee') {
-      setCurrentScreen('employeeDashboard');
-    } else {
-      setCurrentScreen('adminDashboard');
-    }
+    setCurrentScreen(role === 'employee' ? 'employeeDashboard' : 'adminDashboard');
   };
 
   const handleLogout = () => {
@@ -47,139 +42,55 @@ function AppContent() {
     setCurrentScreen('login');
   };
 
-  const handleSelectSiteForEntry = () => {
-    setCurrentScreen('siteSelection');
-  };
-
   const handleSiteSelected = (placeId: number) => {
     setSelectedPlaceId(placeId);
     setPendingAction('entrada');
-    setFacialVerificationMode('attendance');
     setCurrentScreen('facialVerification');
   };
 
   const handleMarkExit = () => {
     setPendingAction('salida');
-    setFacialVerificationMode('attendance');
     setCurrentScreen('facialVerification');
   };
 
-  // Handler para LOGIN con reconocimiento facial
-  const handleFacialLoginSuccess = async (data: LogUser) => {
-    try {
-      const user = await loginWithFacial(data);
-      
-      if (user) {
-        const role = await StorageService.getRole();
-        if (role === 'employee') {
-          setCurrentScreen('employeeDashboard');
-        } else {
-          setCurrentScreen('adminDashboard');
-        }
-      } else {
-        Alert.alert('Error', 'No se ha logrado reconocer el rostro');
-        setCurrentScreen('login');
-      }
-    } catch (error: any) {
-      console.error('Error en facial login:', error);
-      Alert.alert('Error', 'No se ha logrado reconocer el rostro');
-      setCurrentScreen('login');
-    }
+  const backToEmployeeDashboard = () => {
+    setPendingAction(null);
+    setSelectedPlaceId(null);
+    setCurrentScreen('employeeDashboard');
   };
 
-  // Handler para MARCAR ASISTENCIA (entrada/salida) con reconocimiento facial
-  const handleFacialAttendanceSuccess = async (data: LogUser) => {
+  // Face capture confirmed: mark the pending check-in or check-out.
+  const handleFacialSuccess = async (data: LogUser) => {
     try {
       if (pendingAction === 'entrada') {
         if (!selectedPlaceId) {
           Alert.alert('Error', 'No se seleccionó una sede');
-          setPendingAction(null);
-          setCurrentScreen('employeeDashboard');
+          backToEmployeeDashboard();
           return;
         }
-
-        console.log('📍 Marcando entrada desde App.tsx');
-        await markEntry({
-          place_id: selectedPlaceId,
-          file: data.image
-        });
-      
+        await markEntry({ place_id: selectedPlaceId, file: data.image });
       } else if (pendingAction === 'salida') {
-        console.log('🚪 Marcando salida desde App.tsx');
-        await markExit({
-          file: data.image
-        });
+        await markExit({ file: data.image });
       }
-
-      // Limpiar estados y volver al dashboard
-      setPendingAction(null);
-      setSelectedPlaceId(null);
-      setCurrentScreen('employeeDashboard');
-
-    } catch (error: any) {
-      console.error('❌ Error en handleFacialAttendanceSuccess:', error);
-    
-      // El contexto ya mostró el Alert, solo limpiar estados
-      setPendingAction(null);
-      setSelectedPlaceId(null);
-      setCurrentScreen('employeeDashboard');
+    } catch {
+      // The attendance context already showed the alert.
     }
-  };
-
-  // Handler unificado que decide qué hacer según el modo
-  const handleFacialSuccess = async (data: LogUser) => {
-    if (facialVerificationMode === 'login') {
-      await handleFacialLoginSuccess(data);
-    } else {
-      await handleFacialAttendanceSuccess(data);
-    }
-  };
-
-  const handleFacialCancel = () => {
-    setPendingAction(null);
-    setSelectedPlaceId(null);
-    
-    // Volver a la pantalla correcta según el modo
-    if (facialVerificationMode === 'login') {
-      setCurrentScreen('login');
-    } else {
-      setCurrentScreen('employeeDashboard');
-    }
-  };
-
-  const handleNavigateToHistory = () => {
-    setCurrentScreen('employeeHistory');
-  };
-
-  const handleBackToDashboard = () => {
-    setCurrentScreen('employeeDashboard');
-  };
-
-  const handleNavigateToRegister = () => {
-    setCurrentScreen('register');
-  };
-
-  const handleBackToLogin = () => {
-    setCurrentScreen('login');
-  };
-
-  const handleRegisterSuccess = () => {
-    setCurrentScreen('login');
+    backToEmployeeDashboard();
   };
 
   return (
     <>
       {currentScreen === 'login' && (
-        <LoginScreen 
-          onLogin={handleLogin} 
-          onNavigateToRegister={handleNavigateToRegister} 
+        <LoginScreen
+          onLogin={handleLogin}
+          onNavigateToRegister={() => setCurrentScreen('register')}
         />
       )}
 
       {currentScreen === 'register' && (
         <RegisterScreen
-          onBack={handleBackToLogin}
-          onRegisterSuccess={handleRegisterSuccess}
+          onBack={() => setCurrentScreen('login')}
+          onRegisterSuccess={() => setCurrentScreen('login')}
         />
       )}
 
@@ -187,8 +98,8 @@ function AppContent() {
         <EmployeeDashboard
           user={currentUser}
           onLogout={handleLogout}
-          onNavigateToHistory={handleNavigateToHistory}
-          onSelectSiteForEntry={handleSelectSiteForEntry}
+          onNavigateToHistory={() => setCurrentScreen('employeeHistory')}
+          onSelectSiteForEntry={() => setCurrentScreen('siteSelection')}
           onMarkExit={handleMarkExit}
         />
       )}
@@ -200,26 +111,26 @@ function AppContent() {
       {currentScreen === 'siteSelection' && (
         <SiteSelection
           onSelectSite={handleSiteSelected}
-          onCancel={handleBackToDashboard}
+          onCancel={() => setCurrentScreen('employeeDashboard')}
         />
       )}
 
       {currentScreen === 'facialVerification' && (
         <FacialVerification
-          actionType={pendingAction || 'entrada'} 
+          actionType={pendingAction || 'entrada'}
           onSuccess={handleFacialSuccess}
-          onCancel={handleFacialCancel}
+          onCancel={backToEmployeeDashboard}
         />
       )}
 
       {currentScreen === 'employeeHistory' && currentUser && (
-        <EmployeeHistory user={currentUser} onBack={handleBackToDashboard} />
+        <EmployeeHistory user={currentUser} onBack={() => setCurrentScreen('employeeDashboard')} />
       )}
     </>
   );
 }
 
-function App() {
+export default function App() {
   return (
     <AuthProvider>
       <AdminProvider>
@@ -230,5 +141,3 @@ function App() {
     </AuthProvider>
   );
 }
-
-export default App;

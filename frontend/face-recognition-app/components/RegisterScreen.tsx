@@ -12,7 +12,7 @@ interface RegisterScreenProps {
 }
 
 const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSuccess }) => {
-  const { registerUser, areas, places, loading: contextLoading } = useAuthContext(); // ✅ Obtener loading
+  const { registerUser, areas, places, loading: contextLoading } = useAuthContext();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -71,10 +71,10 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
     onRegisterSuccess();
   };
 
-  // ✅ Buscar el nombre del área seleccionada
+  // Buscar el nombre del área seleccionada
   const selectedAreaName = areas.find(a => a.id === formData.area)?.name || "Selecciona un área";
   
-  // ✅ Buscar el nombre de la sede seleccionada
+  // Buscar el nombre de la sede seleccionada
   const selectedSedeName = places.find(p => p.id === formData.sede)?.name || "Selecciona una sede";
 
   return (
@@ -116,7 +116,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
             </Text>
           </View>
 
-          {/* ✅ Mostrar loading mientras se cargan los datos */}
+          {/* Mostrar loading mientras se cargan los datos */}
           {contextLoading ? (
             <View style={{ padding: 40, alignItems: 'center' }}>
               <ActivityIndicator size="large" color="#2563EB" />

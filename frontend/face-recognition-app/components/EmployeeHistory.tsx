@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, FlatList, SafeAreaView, TextInput } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, FlatList, TextInput } from 'react-native';
 import { useAttendanceContext } from './context/AttendanceContext';
 import { ArrowLeft, Calendar, Clock, MapPin, Filter } from 'lucide-react-native';
 import { styles } from '@/styles/EmployeeHistoryStyles';

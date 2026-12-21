@@ -1,26 +1,24 @@
-import { Float } from "react-native/Libraries/Types/CodegenTypes"
 import { UserResponse } from "./user"
 import { PlaceResponse } from "./place"
+import { ImageFile } from "./user"
 
 export interface AttendanceEntrance{
     place_id:number
-    file:any
+    file: ImageFile
 }
 
 export interface AttendanceExit{
-    file:any
+    file: ImageFile
 }
 
 export interface AttendanceResponse{
     id: number
-    /* user_id: string */
     user: UserResponse
-    /* place_id: number */
     place: PlaceResponse
-    work_date: Date
+    work_date: string // YYYY-MM-DD
     entry_time: string
     exit_time: string | null
-    total_hours: Float | null
+    total_hours: number | null
     face_verified: string
 }
 

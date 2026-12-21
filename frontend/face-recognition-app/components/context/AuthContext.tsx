@@ -16,12 +16,12 @@ import {
   RegisterUser,
   LoginManually,
   GetUserByFaceId,
-  GetProfile
+  GetProfile,
+  GetAllUsers
 } from "@/functions/users_functions";
 
 import { GetAllAreas } from "@/functions/area_functions";
 import { GetAllPlaces } from "@/functions/place_functions";
-import { GetAllUsers } from "@/functions/users_functions";
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -32,7 +32,7 @@ interface AuthContextType {
   places: PlaceResponse[];
   areas: AreaResponse[];
   users: UserResponse[];
-  loading: boolean; // ✅ Agregado
+  loading: boolean;
 
   registerUser: (userData: UserCreate) => Promise<UserResponse | null>;
   loginUser: (data: LoginDTO) => Promise<UserResponse | null>;
@@ -48,21 +48,17 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [places, setPlaces] = useState<PlaceResponse[]>([]);
   const [areas, setAreas] = useState<AreaResponse[]>([]);
   const [users, setUsers] = useState<UserResponse[]>([]);
-  const [loading, setLoading] = useState(true); // ✅ Agregado
+  const [loading, setLoading] = useState(true);
 
-  // 🔹 Cargar sedes y áreas para el registro
+  // Places and areas feed the registration form and the admin filters.
   useEffect(() => {
     const loadData = async () => {
       try {
-        setLoading(true); // ✅ Iniciar loading
-        
+        setLoading(true);
         const [placesRes, areasRes] = await Promise.all([
           GetAllPlaces(),
           GetAllAreas()
         ]);
-
-        console.log('Places loaded:', placesRes); // ✅ Debug
-        console.log('Areas loaded:', areasRes); // ✅ Debug
 
         setPlaces(placesRes ?? []);
         setAreas(areasRes ?? []);
@@ -70,7 +66,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       } catch (error: any) {
         Alert.alert("Error", `Ha ocurrido un error inesperado: ${error.message}`);
       } finally {
-        setLoading(false); // ✅ Finalizar loading
+        setLoading(false);
       }
     };
 
@@ -81,8 +77,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     userData: UserCreate
   ): Promise<UserResponse | null> => {
     try {
-      const response = await RegisterUser(userData);
-      return response ?? null;
+      return await RegisterUser(userData);
     } catch (error: any) {
       Alert.alert("Error", `Ha ocurrido un error inesperado: ${error.message}`);
       return null;
@@ -93,10 +88,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     try {
       const response = await GetAllUsers();
       const data = response ?? [];
-      console.log(`usuarios encontrados : ${data}`)
       setUsers(data);
       return data;
-    } catch (error: any) {
+    } catch {
       Alert.alert('Aún no hay usuarios registrados en la aplicación');
       setUsers([]);
       return null;
@@ -154,8 +148,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   const logout = async () => {
     setCurrentUser(null);
-    await StorageService.ClearSession()
-
+    await StorageService.ClearSession();
   };
 
   return (
@@ -165,7 +158,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         places,
         areas,
         users,
-        loading, // ✅ Agregado
+        loading,
         registerUser,
         loginUser,
         loginWithFacial,

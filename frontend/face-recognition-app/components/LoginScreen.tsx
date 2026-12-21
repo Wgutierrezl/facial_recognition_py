@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView } from 'react-native';
 import { useAuthContext } from './context/AuthContext';
-import { LogIn, Scan, UserPlus } from 'lucide-react-native';
+import { LogIn, Scan } from 'lucide-react-native';
 import { styles } from '@/styles/LoginScreenStyles';
 import FacialVerification from './FacialVerification';
 import { LoginDTO, LogUser, UserResponse } from '@/functions/models/user';
@@ -150,17 +150,6 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister
             </>
           )}
         </View>
-
-        {/* Registro rápido */}
-        {/* <View style={styles.registrationPrompt}>
-          <TouchableOpacity
-            onPress={onNavigateToRegister}
-            style={styles.quickRegisterButton}
-          >
-            <UserPlus size={20} color="#FFFFFF" />
-            <Text style={styles.quickRegisterText}>Registrar Nuevo Empleado</Text>
-          </TouchableOpacity>
-        </View> */}
       </ScrollView>
     </View>
   );

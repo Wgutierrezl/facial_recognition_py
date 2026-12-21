@@ -1,9 +1,12 @@
-import api, { getErrorMessage } from "./api_function";
-import * as FileSystem from 'expo-file-system';
-import { File, Directory, Paths } from 'expo-file-system';
-import { AttendanceEntrance, AttendanceExit, AttendanceFilter, AttendanceResponse } from "./models/attendance";
-import { Buffer } from 'buffer';
+import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import api, { imagePart, MULTIPART, toApiError } from "./api_function";
+import { AttendanceEntrance, AttendanceExit, AttendanceFilter, AttendanceResponse } from "./models/attendance";
+
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+// Sends the FormData as is: axios must not serialize React Native file parts.
+const MULTIPART_RAW = { ...MULTIPART, transformRequest: (body: FormData) => body };
 
 // Builds the query params shared by GET /attendance and GET /attendance/report.
 // Dates are sent as YYYY-MM-DD; empty filters are omitted.
@@ -21,223 +24,81 @@ function toIsoDate(date: Date): string {
     return new Date(date).toISOString().slice(0, 10);
 }
 
-//METHOD TO REGISTER ENTRANCE
-export async function RegisterEntrance(data: AttendanceEntrance): Promise<AttendanceResponse | void> {
+// Checks in at a place, verifying the face.
+export async function RegisterEntrance(data: AttendanceEntrance): Promise<AttendanceResponse> {
     try {
-        console.log('🔵 INICIO RegisterEntrance');
-        console.log('🔵 place_id:', data.place_id);
-        console.log('🔵 file.uri:', data.file.uri);
-        console.log('🔵 file.name:', data.file.name);
-        console.log('🔵 file.type:', data.file.type);
-
-        // ✅ Crear FormData correctamente para React Native
         const formData = new FormData();
-        
-        // Agregar place_id como string
         formData.append('place_id', data.place_id.toString());
-        
-        // ✅ CRÍTICO: Formato específico para React Native
-        // React Native espera un objeto con uri, type, y name
-        formData.append('image', {
-            uri: data.file.uri,
-            type: data.file.type || 'image/jpeg',
-            name: data.file.name || 'face.jpg',
-        } as any);
-
-        console.log('📤 Enviando FormData a /attendance/check-in');
-
-        const response = await api.post<AttendanceResponse>(
-            '/attendance/check-in',
-            formData,
-            {
-                headers: {
-                    'Content-Type': 'multipart/form-data',
-                },
-                // ✅ IMPORTANTE: No transformar el request
-                transformRequest: (data) => data,
-            }
-        );
-
-        console.log('✅ Entrada registrada exitosamente:', response.data);
+        formData.append('image', imagePart(data.file));
+        const response = await api.post<AttendanceResponse>('/attendance/check-in', formData, MULTIPART_RAW);
         return response.data;
-
     } catch (error: any) {
-        console.error('❌ ERROR COMPLETO:', error);
-        console.error('❌ Error.message:', error.message);
-        console.error('❌ Error.code:', error.code);
-        console.error('❌ Error.request:', error.request);
-        console.error('❌ Error.response:', error.response);
-        
-        if (error.response) {
-            const statusCode = error.response.status;
-            const errorMessage = getErrorMessage(error, error.message);
-            console.error(`❌ Backend respondió ${statusCode}: ${errorMessage}`);
-            throw new Error(errorMessage);
-        } else if (error.request) {
-            // Request se hizo pero no hubo respuesta
-            console.error('❌ Sin respuesta del servidor');
-            console.error('❌ Request enviado:', error.request);
-            throw new Error('El servidor no respondió. Verifica la conexión y que el servidor esté corriendo.');
-        } else {
-            // Error al configurar el request
-            console.error('❌ Error al configurar request:', error.message);
-            throw new Error('Error al preparar la petición: ' + error.message);
-        }
+        throw toApiError(error, 'Error al registrar la entrada');
     }
 }
 
-//METHOD TO REGISTER EXIT
-export async function RegisterExit(data: AttendanceExit): Promise<AttendanceResponse | void> {
+// Checks out of today's open attendance, verifying the face.
+export async function RegisterExit(data: AttendanceExit): Promise<AttendanceResponse> {
     try {
-        console.log('🔵 INICIO RegisterExit');
-        console.log('🔵 file.uri:', data.file.uri);
-        console.log('🔵 file.name:', data.file.name);
-        console.log('🔵 file.type:', data.file.type);
-
         const formData = new FormData();
-        
-        formData.append('image', {
-            uri: data.file.uri,
-            type: data.file.type || 'image/jpeg',
-            name: data.file.name || 'face.jpg',
-        } as any);
-
-        console.log('📤 Enviando FormData a /attendance/check-out');
-
-        const response = await api.post<AttendanceResponse>(
-            '/attendance/check-out',
-            formData,
-            {
-                headers: {
-                    'Content-Type': 'multipart/form-data',
-                },
-                transformRequest: (data) => data,
-            }
-        );
-
-        console.log('✅ Salida registrada exitosamente:', response.data);
+        formData.append('image', imagePart(data.file));
+        const response = await api.post<AttendanceResponse>('/attendance/check-out', formData, MULTIPART_RAW);
         return response.data;
-
     } catch (error: any) {
-        console.error('❌ ERROR COMPLETO:', error);
-        console.error('❌ Error.message:', error.message);
-        console.error('❌ Error.code:', error.code);
-        console.error('❌ Error.request:', error.request);
-        console.error('❌ Error.response:', error.response);
-        
-        if (error.response) {
-            const statusCode = error.response.status;
-            const errorMessage = getErrorMessage(error, error.message);
-            console.error(`❌ Backend respondió ${statusCode}: ${errorMessage}`);
-            throw new Error(errorMessage);
-        } else if (error.request) {
-            console.error('❌ Sin respuesta del servidor');
-            throw new Error('El servidor no respondió. Verifica la conexión.');
-        } else {
-            console.error('❌ Error al configurar request:', error.message);
-            throw new Error('Error al preparar la petición: ' + error.message);
-        }
+        throw toApiError(error, 'Error al registrar la salida');
     }
 }
 
-//METHOD TO GET ALL MY ATTENDANCE
-export async function GetMyAttendance()  : Promise<AttendanceResponse[] | void>{
-    try{
-        
-
-        const response=await api.get<AttendanceResponse[]>('/attendance/me')
-        console.log(response.data);
+// The signed-in user's attendance history. No attendance yet is 200 [].
+export async function GetMyAttendance(): Promise<AttendanceResponse[]> {
+    try {
+        const response = await api.get<AttendanceResponse[]>('/attendance/me');
         return response.data;
-
-    }catch(error:any){
-        // No attendance yet is 200 []; any error here is a real failure
-        throw new Error(getErrorMessage(error, 'Error al obtener asistencias'));
+    } catch (error: any) {
+        throw toApiError(error, 'Error al obtener asistencias');
     }
-    
 }
 
-//METHOD TO GET THE ATTENDANCE OF ONE USER - ADMIN
-export async function GetAttendanceByUserId(user_id:string)  : Promise<AttendanceResponse[]>{
-    return GetAllAttendance({ user_id });
-}
-
-//METHOD TO GET ALL ATTENDANCE, OPTIONALLY FILTERED - ADMIN
-export async function GetAllAttendance(filter: AttendanceFilter = {})  : Promise<AttendanceResponse[]>{
-    try{
-        const response=await api.get<AttendanceResponse[]>('/attendance', {
+// Every attendance, optionally filtered (admin only). No matches is 200 [].
+export async function GetAllAttendance(filter: AttendanceFilter = {}): Promise<AttendanceResponse[]> {
+    try {
+        const response = await api.get<AttendanceResponse[]>('/attendance', {
             params: toAttendanceParams(filter),
-        })
-        console.log(response.data);
+        });
         return response.data;
-
-    }catch(error:any){
-        // No matches is 200 []; 403: not an admin; 422: invalid filter value
-        throw new Error(getErrorMessage(error, 'Error al obtener asistencias'));
+    } catch (error: any) {
+        // 403: not an admin; 422: invalid filter value
+        throw toApiError(error, 'Error al obtener asistencias');
     }
-    
 }
 
-//METHOD TO GET THE ACTUAL ATTENDANCE BY THE STATE
+// Today's attendance. Returns nothing when the user has not checked in today (404).
 export async function GetActualAttendance(): Promise<AttendanceResponse | void> {
     try {
         const response = await api.get<AttendanceResponse>('/attendance/me/current');
-        console.log('✅ GetActualAttendance:', response.data);
         return response.data;
-
     } catch (error: any) {
-        // ✅ 404 significa que no hay asistencia activa: no es un error
-        if (error.response) {
-            const statusCode = error.response.status;
-            
-            if (statusCode === 404) {
-                console.log('ℹ️ El usuario aún no ha marcado entrada:', error.response.data?.detail);
-                return; // Retornar vacío sin lanzar error
-            }
-        }
-        
-        console.error('❌ Error en GetActualAttendance:', error);
+        if (error.response?.status === 404) return;
         throw error;
     }
 }
 
-//METHOD TO DOWNLOAD EXCEL REPORT
-export async function DownloadExcelReport(data: AttendanceFilter) {
-    try {
-        const fileName = `reporte_asistencia_${Date.now()}.xlsx`;
-        
-        // Crear el File correctamente - pasando Paths.cache como primer argumento
-        const file = new File(Paths.cache, fileName);
+// Downloads the Excel report for the filter and opens the share sheet. Returns the file URI.
+export async function DownloadExcelReport(data: AttendanceFilter): Promise<string> {
+    const file = new File(Paths.cache, `reporte_asistencia_${Date.now()}.xlsx`);
+    const response = await api.get('/attendance/report', {
+        params: toAttendanceParams(data),
+        responseType: 'arraybuffer',
+        headers: { Accept: XLSX_MIME },
+    });
+    file.write(new Uint8Array(response.data));
 
-        // Descargar con Axios
-        const response = await api.get('/attendance/report', {
-            params: toAttendanceParams(data),
-            responseType: 'arraybuffer', 
-            headers: {
-                'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            }
+    if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(file.uri, {
+            mimeType: XLSX_MIME,
+            dialogTitle: 'Reporte de Asistencia',
+            UTI: 'com.microsoft.excel.xlsx',
         });
-
-        // Convertir arraybuffer a Uint8Array (bytes)
-        const bytes = new Uint8Array(response.data);
-
-        // Escribir el archivo
-        await file.write(bytes);
-
-        console.log('Archivo guardado en:', file.uri);
-
-        // Compartir el archivo
-        if (await Sharing.isAvailableAsync()) {
-            await Sharing.shareAsync(file.uri, {
-                mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                dialogTitle: 'Reporte de Asistencia',
-                UTI: 'com.microsoft.excel.xlsx'
-            });
-        }
-
-        return file.uri;
-
-    } catch (error: any) {
-        console.error('Error al descargar:', error);
-        throw error;
     }
+    return file.uri;
 }
