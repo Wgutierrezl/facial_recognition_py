@@ -44,6 +44,7 @@ All endpoints use the `/api` prefix, except `/health`. Swagger UI: `http://local
 | `GET` | `/api/users/getAllUsers` | JWT · admin | — | `UserResponse[]` |
 | `GET` | `/api/users/getProfile` | JWT | — | `UserResponse` |
 | `GET` | `/api/users/getUserById/{user_id}` | JWT · admin | — | `UserResponse` |
+| `PUT` | `/api/users/updateUserRole/{user_id}` | JWT · admin | JSON: `{ role_id }` | `UserResponse`. 404 `User not found` / `Role not found`; 400 `The last admin cannot lose the admin role`. The new role applies from the user's next login (the role travels in the JWT); a demoted admin keeps admin access until their current token expires (`JWT_EXPIRE_MINUTES`). |
 | `POST` | `/api/attendance/registerEntrance` | JWT | multipart: `place_id`, `image` | `AttendanceResponse` |
 | `POST` | `/api/attendance/registerExit` | JWT | multipart: `image` | `AttendanceResponse` |
 | `GET` | `/api/attendance/getMyAttendance` | JWT | — | `AttendanceResponse[]` |

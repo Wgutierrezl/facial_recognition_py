@@ -44,7 +44,13 @@ from app.application.use_cases.attendance import (
 from app.application.use_cases.bootstrap import BootstrapAdmin
 from app.application.use_cases.catalog import AreaUseCases, PlaceUseCases, RoleUseCases
 from app.application.use_cases.face_collection import ManageFaceCollection
-from app.application.use_cases.users import LoginByFace, LoginManually, RegisterUser, UserQueries
+from app.application.use_cases.users import (
+    ChangeUserRole,
+    LoginByFace,
+    LoginManually,
+    RegisterUser,
+    UserQueries,
+)
 from app.config.settings import Settings
 
 
@@ -176,6 +182,9 @@ class Container:
         return LoginByFace(
             SqlAlchemyUserRepository(session), self.face_recognizer, self.token_service
         )
+
+    def change_user_role(self, session: Session) -> ChangeUserRole:
+        return ChangeUserRole(SqlAlchemyUserRepository(session), SqlAlchemyRoleRepository(session))
 
     def user_queries(self, session: Session) -> UserQueries:
         return UserQueries(SqlAlchemyUserRepository(session))

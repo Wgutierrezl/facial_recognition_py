@@ -4,9 +4,10 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 
 from app.adapters.inbound.http.dependencies import get_current_user, require_roles, use_case
 from app.adapters.inbound.http.errors import nested, wrapped_internal_error
-from app.adapters.inbound.http.schemas import SessionData, UserLogin, UserResponse
+from app.adapters.inbound.http.schemas import RoleUpdate, SessionData, UserLogin, UserResponse
 from app.application.dto import RegisterUserCommand, SessionInfo
 from app.application.use_cases.users import (
+    ChangeUserRole,
     LoginByFace,
     LoginManually,
     RegisterUser,
@@ -15,6 +16,7 @@ from app.application.use_cases.users import (
 from app.domain.errors import (
     BusinessRuleViolationError,
     InvalidCredentialsError,
+    NotFoundError,
     UserNotFoundError,
 )
 
@@ -22,6 +24,7 @@ provide_register_user = use_case("register_user")
 provide_login_manually = use_case("login_manually")
 provide_login_by_face = use_case("login_by_face")
 provide_user_queries = use_case("user_queries")
+provide_change_user_role = use_case("change_user_role")
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -135,6 +138,25 @@ def get_user_by_user_id(
     users: UserQueries = Depends(provide_user_queries),
 ):
     return _get_user_or_fail(users, user_id)
+
+
+@router.put(
+    "/updateUserRole/{user_id}",
+    response_model=UserResponse,
+    dependencies=[Depends(require_roles("admin"))],
+)
+def update_user_role(
+    user_id: str,
+    data: RoleUpdate,
+    change_role: ChangeUserRole = Depends(provide_change_user_role),
+):
+    """Change a user's role. It applies to their next token (next login)."""
+    try:
+        return change_role.execute(user_id, data.role_id)
+    except NotFoundError as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(error)) from error
+    except BusinessRuleViolationError as error:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from error
 
 
 def _get_user_or_fail(users: UserQueries, user_id: str):

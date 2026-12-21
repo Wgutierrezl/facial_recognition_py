@@ -80,6 +80,10 @@ class InMemoryUserRepository:
     def list(self):
         return [self._hydrate(u) for u in self.users.values()]
 
+    def update_role(self, user_id, role_id):
+        self.users[user_id] = replace(self.users[user_id], role_id=role_id)
+        return self.get_by_id(user_id)
+
 
 class InMemoryAttendanceRepository:
     def __init__(self, users: InMemoryUserRepository):

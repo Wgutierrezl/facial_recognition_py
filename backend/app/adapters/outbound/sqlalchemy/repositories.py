@@ -113,6 +113,12 @@ class SqlAlchemyUserRepository(_SqlAlchemyRepository):
     def list(self) -> list[User]:
         return [mappers.user_to_domain(r) for r in self._query().all()]
 
+    def update_role(self, user_id: str, role_id: int) -> User:
+        row = self._session.query(UserModel).filter(UserModel.user_id == user_id).one()
+        row.role_id = role_id
+        self._session.commit()
+        return self.get_by_id(user_id)
+
 
 class SqlAlchemyAttendanceRepository(_SqlAlchemyRepository):
     def _query(self):

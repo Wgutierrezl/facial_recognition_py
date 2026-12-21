@@ -2,6 +2,7 @@ import pytest
 
 from app.application.dto import RegisterUserCommand
 from app.application.use_cases.users import (
+    ChangeUserRole,
     LoginByFace,
     LoginManually,
     RegisterUser,
@@ -13,6 +14,7 @@ from app.domain.errors import (
     EnrollmentPhotosMismatchError,
     FaceAlreadyRegisteredError,
     InvalidCredentialsError,
+    LastAdminRoleError,
     MultiPhotoEnrollmentNotSupportedError,
     NoFaceDetectedError,
     RoleNotFoundError,
@@ -226,3 +228,63 @@ def test_user_queries(register, users):
     assert [u.user_id for u in queries.list()] == [user.user_id]
     with pytest.raises(UserNotFoundError):
         queries.get("ghost")
+
+
+# --- Changing roles ----------------------------------------------------------
+
+
+@pytest.fixture
+def change_role(users):
+    return ChangeUserRole(users, users.roles)
+
+
+@pytest.fixture
+def admin_role(users):
+    return users.roles.add(Role(id=None, name="admin"))
+
+
+def test_change_user_role_promotes_an_employee(register, users, change_role, admin_role):
+    alice = register.execute(command())
+
+    updated = change_role.execute(alice.user_id, admin_role.id)
+
+    assert updated.role == admin_role
+    assert users.get_by_id(alice.user_id).role == admin_role
+
+
+def test_change_user_role_rejects_unknown_user_or_role(register, users, change_role, admin_role):
+    alice = register.execute(command())
+
+    with pytest.raises(UserNotFoundError):
+        change_role.execute("ghost", admin_role.id)
+    with pytest.raises(RoleNotFoundError):
+        change_role.execute(alice.user_id, 999)
+
+    assert users.get_by_id(alice.user_id).role.name == "employee"
+
+
+def test_the_last_admin_cannot_lose_the_admin_role(register, users, change_role, admin_role):
+    root = register.execute(command(name="root", image=b"root-face", role_name="admin"))
+    employee_role_id = register.execute(command()).role_id
+
+    with pytest.raises(LastAdminRoleError) as error:
+        change_role.execute(root.user_id, employee_role_id)
+
+    assert str(error.value) == "The last admin cannot lose the admin role"
+    assert users.get_by_id(root.user_id).role == admin_role
+
+
+def test_an_admin_can_be_demoted_while_another_admin_remains(
+    register, users, change_role, admin_role
+):
+    root = register.execute(command(name="root", image=b"root-face", role_name="admin"))
+    register.execute(command(name="ops", image=b"ops-face", role_name="admin"))
+    employee_role_id = register.execute(command()).role_id
+
+    assert change_role.execute(root.user_id, employee_role_id).role.name == "employee"
+
+
+def test_keeping_the_last_admin_as_admin_is_allowed(register, change_role, admin_role):
+    root = register.execute(command(name="root", image=b"root-face", role_name="admin"))
+
+    assert change_role.execute(root.user_id, admin_role.id).role == admin_role

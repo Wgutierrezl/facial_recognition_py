@@ -290,3 +290,70 @@ def test_admin_gets_unknown_user_by_id_fails(client, catalog):
 
     assert response.status_code == 500
     assert response.json() == {"detail": "Internal Server Error (): 401: Invalid credentials ()"}
+
+
+# --- PUT /api/users/updateUserRole/{user_id} ------------------------------
+
+
+def update_role(client, user_id, role_id, headers=None):
+    return client.put(
+        f"/api/users/updateUserRole/{user_id}", json={"role_id": role_id}, headers=headers or {}
+    )
+
+
+def test_admin_promotes_an_employee_who_gets_admin_rights_on_next_login(client, catalog):
+    admin = create_logged_user(client, catalog, "root", admin=True)
+    alice = create_logged_user(client, catalog, "alice")
+
+    response = update_role(client, alice.user_id, catalog.admin_role_id, admin.headers)
+
+    assert response.status_code == 200
+    assert response.json()["user_id"] == alice.user_id
+    assert response.json()["role"] == {"id": catalog.admin_role_id, "name": "admin"}
+    token = login(client, alice.email).json()["token"]
+    listed = client.get("/api/users/getAllUsers", headers={"Authorization": f"Bearer {token}"})
+    assert listed.status_code == 200
+
+
+def test_update_user_role_requires_an_admin_token(client, catalog):
+    alice = create_logged_user(client, catalog, "alice")
+
+    without_token = update_role(client, alice.user_id, catalog.admin_role_id)
+    as_employee = update_role(client, alice.user_id, catalog.admin_role_id, alice.headers)
+
+    assert without_token.status_code == 401
+    assert as_employee.status_code == 403
+    assert as_employee.json() == {"detail": "You don't have permission to perform this action"}
+    assert login(client, alice.email).json()["rol"] == "employee"
+
+
+def test_update_user_role_with_unknown_user_or_role_is_not_found(client, catalog):
+    admin = create_logged_user(client, catalog, "root", admin=True)
+
+    unknown_user = update_role(client, "ghost", catalog.admin_role_id, admin.headers)
+    unknown_role = update_role(client, admin.user_id, 999, admin.headers)
+
+    assert unknown_user.status_code == 404
+    assert unknown_user.json() == {"detail": "User not found"}
+    assert unknown_role.status_code == 404
+    assert unknown_role.json() == {"detail": "Role not found"}
+
+
+def test_the_last_admin_cannot_demote_themselves(client, catalog):
+    admin = create_logged_user(client, catalog, "root", admin=True)
+
+    response = update_role(client, admin.user_id, catalog.employee_role_id, admin.headers)
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "The last admin cannot lose the admin role"}
+    assert login(client, admin.email).json()["rol"] == "admin"
+
+
+def test_update_user_role_without_role_id_is_unprocessable(client, catalog):
+    admin = create_logged_user(client, catalog, "root", admin=True)
+
+    response = client.put(
+        f"/api/users/updateUserRole/{admin.user_id}", json={}, headers=admin.headers
+    )
+
+    assert response.status_code == 422

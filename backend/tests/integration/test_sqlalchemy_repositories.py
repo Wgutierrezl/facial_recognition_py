@@ -188,3 +188,14 @@ def test_attendance_search_applies_every_filter(session, seeded):
     assert names(end_date=date(2026, 1, 7)) == [("alice", 5), ("bob", 7)]
     report_row = repository.search(AttendanceFilter(area_id=seeded["sales"].id))[0]
     assert report_row.user.area.name == "Sales"
+
+
+def test_user_repository_updates_the_role(session, seeded):
+    admin = SqlAlchemyRoleRepository(session).add(Role(id=None, name="admin"))
+    users = SqlAlchemyUserRepository(session)
+
+    updated = users.update_role("id-alice", admin.id)
+
+    assert updated.role == admin
+    assert users.get_by_id("id-alice").role == admin
+    assert users.get_by_id("id-bob").role == seeded["role"]

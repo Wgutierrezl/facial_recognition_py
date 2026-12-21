@@ -17,11 +17,12 @@ from app.domain.errors import (
     EmailAlreadyRegisteredError,
     FaceAlreadyRegisteredError,
     InvalidCredentialsError,
+    LastAdminRoleError,
     MultiPhotoEnrollmentNotSupportedError,
     RoleNotFoundError,
     UserNotFoundError,
 )
-from app.domain.rules import ensure_enrollment_photo_limit
+from app.domain.rules import ADMIN_ROLE, ensure_enrollment_photo_limit
 
 
 def _session_for(user: User, tokens: TokenService) -> SessionInfo:
@@ -119,3 +120,29 @@ class UserQueries:
 
     def list(self) -> list[User]:
         return self._users.list()
+
+
+class ChangeUserRole:
+    """An admin changes a user's role. The system always keeps at least one admin."""
+
+    def __init__(self, users: UserRepository, roles: RoleRepository):
+        self._users = users
+        self._roles = roles
+
+    def execute(self, user_id: str, role_id: int) -> User:
+        user = self._users.get_by_id(user_id)
+        if user is None:
+            raise UserNotFoundError()
+        role = self._roles.get(role_id)
+        if role is None:
+            raise RoleNotFoundError()
+
+        demoting_admin = _is_admin(user) and role.name != ADMIN_ROLE
+        if demoting_admin and sum(1 for other in self._users.list() if _is_admin(other)) <= 1:
+            raise LastAdminRoleError()
+
+        return self._users.update_role(user_id, role.id)
+
+
+def _is_admin(user: User) -> bool:
+    return user.role is not None and user.role.name == ADMIN_ROLE
