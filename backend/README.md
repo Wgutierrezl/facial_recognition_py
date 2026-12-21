@@ -129,13 +129,18 @@ Faces indexed by one provider are not visible to the other: switching providers 
 
 ## Run locally
 
+Requires Python 3.11+ and the `venv` module (on Debian/Ubuntu: `sudo apt install python3-venv`). Use `python3`: Ubuntu has no `python` command, and without an active virtual environment `pip` refuses to install (`externally-managed-environment`).
+
 ```bash
 cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
-cp .env.example .env        # set JWT_SECRET_KEY at least
+python3 -m venv .venv               # once
+source .venv/bin/activate           # every new terminal; the prompt shows (.venv)
+pip install -r requirements-dev.txt # once, and when requirements change
+cp .env.example .env                # once: set JWT_SECRET_KEY at least
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
+
+For local development without AWS, set `FACE_PROVIDER=opencv` in `.env` and download the models with `scripts/download_opencv_models.sh`. `requirements.txt` holds what the API needs (the Docker image uses it); `requirements-dev.txt` adds pytest and ruff.
 
 With Docker Compose: `docker compose up --build`. Tables are created on startup. The SQLite file lives in `backend/data/recognition.db` (mounted at `/app/data`).
 
