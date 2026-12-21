@@ -61,7 +61,6 @@ FacialVerification    ← modal de captura: abre cámara, toma foto, llama a la 
 frontend/face-recognition-app/
 ├── app/
 │   ├── _layout.tsx              ← Root layout (expo-router)
-│   ├── modal.tsx
 │   └── (tabs)/
 │       ├── _layout.tsx          ← Stack sin header
 │       └── index.tsx            ← Entry point: renderiza pantalla según estado auth
@@ -87,8 +86,7 @@ frontend/face-recognition-app/
 │   ├── storage.ts               ← Wrapper de expo-secure-store
 │   └── models/                  ← Interfaces TypeScript (user, attendance, area, place, role)
 ├── styles/                      ← StyleSheet por pantalla
-├── constants/theme.ts
-└── hooks/
+└── hooks/                     ← use-color-scheme
 ```
 
 ---
