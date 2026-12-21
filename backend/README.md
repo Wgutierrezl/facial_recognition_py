@@ -25,7 +25,9 @@ app/
 ├── config/
 │   ├── settings.py         # Environment configuration (pydantic-settings)
 │   └── container.py        # Composition root: wires adapters into use cases
-└── main.py                 # ASGI entry point (uvicorn app.main:app)
+├── main.py                 # ASGI entry point (uvicorn app.main:app)
+├── bootstrap_admin.py      # CLI: create the first admin
+└── set_user_role.py        # CLI: change a user's role, including demoting an admin
 ```
 
 Dependency rule: `domain` ← `application` ← `adapters` ← `config`. Only `config` and `main.py` know concrete adapters. `tests/unit/test_architecture.py` fails if an inner layer imports an outer one.
@@ -38,12 +40,13 @@ All endpoints use the `/api` prefix, except `/health`. Swagger UI: `http://local
 
 | Method | Path | Auth | Body | Response |
 |---|---|---|---|---|
-| `POST` | `/api/users/registerUser` | No | multipart: `name`, `email`, `password`, `role_id`, `area_id`, `place_id`, `file`, optional `extra_files` (up to 2, `opencv` provider only) | `UserResponse` |
+| `POST` | `/api/users/registerUser` | No | multipart: `name`, `email`, `password`, `area_id`, `place_id`, `file` (`role_id` is accepted but ignored: new users are always `employee`), optional `extra_files` (up to 2, `opencv` provider only) | `UserResponse` |
 | `POST` | `/api/users/searchUserByFace` | No | multipart: `image` | `SessionData` |
 | `POST` | `/api/users/loginManually` | No | JSON: `{ email, password }` | `SessionData` |
 | `GET` | `/api/users/getAllUsers` | JWT · admin | — | `UserResponse[]` |
 | `GET` | `/api/users/getProfile` | JWT | — | `UserResponse` |
 | `GET` | `/api/users/getUserById/{user_id}` | JWT · admin | — | `UserResponse` |
+| `PUT` | `/api/users/updateUserRole/{user_id}` | JWT · admin | JSON: `{ role_id }` | `UserResponse`. 404 `User not found` / `Role not found`; 400 `An admin's role can only be changed with the server command line` (admins cannot demote each other; see *Changing an admin's role*). The new role applies from the user's next login (the role travels in the JWT). |
 | `POST` | `/api/attendance/registerEntrance` | JWT | multipart: `place_id`, `image` | `AttendanceResponse` |
 | `POST` | `/api/attendance/registerExit` | JWT | multipart: `image` | `AttendanceResponse` |
 | `GET` | `/api/attendance/getMyAttendance` | JWT | — | `AttendanceResponse[]` |
@@ -51,17 +54,17 @@ All endpoints use the `/api` prefix, except `/health`. Swagger UI: `http://local
 | `GET` | `/api/attendance/getAllAttendance` | JWT · admin | — | `AttendanceResponse[]` |
 | `GET` | `/api/attendance/getActualAttendance` | JWT | — | `AttendanceResponse` |
 | `POST` | `/api/attendance/createReportAttendance` | JWT · admin | JSON: `{ user_id?, place_id?, area_id?, start_date?, end_date? }` | `.xlsx` file |
-| `POST` | `/api/areas/createArea` | No | JSON: `{ name }` | `AreaResponse` |
+| `POST` | `/api/areas/createArea` | JWT · admin | JSON: `{ name }` | `AreaResponse` |
 | `GET` | `/api/areas/getAreaById/{area_id}` | No | — | `AreaResponse` |
 | `GET` | `/api/areas/getAllAreas` | No | — | `AreaResponse[]` |
-| `POST` | `/api/places/createPlace` | No | JSON: `{ name, latitude, longitude, radius_meters }` | `PlaceResponse` |
+| `POST` | `/api/places/createPlace` | JWT · admin | JSON: `{ name, latitude, longitude, radius_meters }` | `PlaceResponse` |
 | `GET` | `/api/places/getPlaceById/{place_id}` | No | — | `PlaceResponse` |
 | `GET` | `/api/places/getAllPlaces` | No | — | `PlaceResponse[]` |
-| `POST` | `/api/roles/createRole` | No | JSON: `{ name }` | `RoleResponse` |
+| `POST` | `/api/roles/createRole` | JWT · admin | JSON: `{ name }` | `RoleResponse` |
 | `GET` | `/api/roles/getRoleById/{role_id}` | No | — | `RoleResponse` |
 | `GET` | `/api/roles/getAllRoles` | No | — | `RoleResponse[]` |
-| `POST` | `/api/rekognition/createCollection` | No | — | `{ message, status }` |
-| `DELETE` | `/api/rekognition/deleteCollection` | No | — | `{ message, status }` |
+| `POST` | `/api/rekognition/createCollection` | JWT · admin | — | `{ message, status }` |
+| `DELETE` | `/api/rekognition/deleteCollection` | JWT · admin | — | `{ message, status }` |
 | `GET` | `/health` | No | — | `{ "status": "ok" }` |
 
 `SessionData` is `{ user_id, name, rol, token }`. Error envelopes are legacy and intentionally preserved (several "not found" cases return 500); `tests/api` documents every one of them.
@@ -126,15 +129,43 @@ Faces indexed by one provider are not visible to the other: switching providers 
 
 ## Run locally
 
+Requires Python 3.11+ and the `venv` module (on Debian/Ubuntu: `sudo apt install python3-venv`). Use `python3`: Ubuntu has no `python` command, and without an active virtual environment `pip` refuses to install (`externally-managed-environment`).
+
 ```bash
 cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
-cp .env.example .env        # set JWT_SECRET_KEY at least
+python3 -m venv .venv               # once
+source .venv/bin/activate           # every new terminal; the prompt shows (.venv)
+pip install -r requirements-dev.txt # once, and when requirements change
+cp .env.example .env                # once: set JWT_SECRET_KEY at least
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
+For local development without AWS, set `FACE_PROVIDER=opencv` in `.env` and download the models with `scripts/download_opencv_models.sh`. `requirements.txt` holds what the API needs (the Docker image uses it); `requirements-dev.txt` adds pytest and ruff.
+
 With Docker Compose: `docker compose up --build`. Tables are created on startup. The SQLite file lives in `backend/data/recognition.db` (mounted at `/app/data`).
+
+### First admin
+
+Creating roles, areas and places and managing the face collection require an admin token, so a fresh installation needs one admin created from the command line. It uses the same `.env` as the API, creates the `admin` and `employee` roles, an area and a place when they do not exist yet (matched by name), and registers the admin with a face photo:
+
+```bash
+cd backend
+python -m app.bootstrap_admin --name "Jane Admin" --email jane@example.com \
+    --photo jane.jpg --latitude 6.25 --longitude -75.56
+```
+
+The password comes from `BOOTSTRAP_ADMIN_PASSWORD` or is prompted for; it is never an argument, so it stays out of the shell history. Optional: `--area` (default `Administration`), `--place` (default `Main office`) and `--radius-meters` (default `100`). With Docker Compose, copy the photo into `backend/data/` (mounted at `/app/data`) and run `docker compose run --rm backend python -m app.bootstrap_admin --photo /app/data/jane.jpg ...`. Run `python -m app.bootstrap_admin --help` for every option.
+
+### Changing an admin's role
+
+Through the API an admin can promote users (`PUT /api/users/updateUserRole/{user_id}`) but never change another admin's role, so admins cannot remove each other. Demote an admin from the server instead; it refuses to remove the last admin:
+
+```bash
+cd backend
+python -m app.set_user_role --email jane@example.com --role employee
+```
+
+The change applies from the user's next login: a demoted admin keeps admin access until their current token expires (`JWT_EXPIRE_MINUTES`). Email and role name must match exactly (case-sensitive). With Docker Compose: `docker compose run --rm backend python -m app.set_user_role ...`; run `--help` for the options.
 
 ---
 

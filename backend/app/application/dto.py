@@ -5,17 +5,19 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, time
 
+from app.domain.rules import EMPLOYEE_ROLE
+
 
 @dataclass(frozen=True)
 class RegisterUserCommand:
     name: str
     email: str
     password: str
-    role_id: int
     area_id: int
     place_id: int
     image: bytes
     extra_images: tuple[bytes, ...] = ()
+    role_name: str = EMPLOYEE_ROLE
 
 
 @dataclass(frozen=True)
@@ -44,3 +46,18 @@ class ReportRow:
     entry_time: time
     exit_time: time | None
     total_hours: float | None
+
+
+@dataclass(frozen=True)
+class BootstrapAdminCommand:
+    """First admin of a fresh installation, with the catalog entries it needs."""
+
+    name: str
+    email: str
+    password: str
+    image: bytes
+    area_name: str
+    place_name: str
+    latitude: str
+    longitude: str
+    radius_meters: int

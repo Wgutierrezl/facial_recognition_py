@@ -15,6 +15,10 @@ class RoleCreated(_Model):
     name: str
 
 
+class RoleUpdate(_Model):
+    role_id: int
+
+
 class RoleResponse(_Model):
     id: int
     name: str

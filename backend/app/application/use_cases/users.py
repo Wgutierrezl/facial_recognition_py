@@ -5,16 +5,25 @@ from __future__ import annotations
 from uuid import uuid4
 
 from app.application.dto import RegisterUserCommand, SessionInfo
-from app.application.ports import FaceRecognizer, PasswordHasher, TokenService, UserRepository
+from app.application.ports import (
+    FaceRecognizer,
+    PasswordHasher,
+    RoleRepository,
+    TokenService,
+    UserRepository,
+)
 from app.domain.entities import User
 from app.domain.errors import (
+    AdminDemotionNotAllowedError,
     EmailAlreadyRegisteredError,
     FaceAlreadyRegisteredError,
     InvalidCredentialsError,
+    LastAdminRoleError,
     MultiPhotoEnrollmentNotSupportedError,
+    RoleNotFoundError,
     UserNotFoundError,
 )
-from app.domain.rules import ensure_enrollment_photo_limit
+from app.domain.rules import ADMIN_ROLE, ensure_enrollment_photo_limit
 
 
 def _session_for(user: User, tokens: TokenService) -> SessionInfo:
@@ -27,14 +36,25 @@ def _session_for(user: User, tokens: TokenService) -> SessionInfo:
 
 
 class RegisterUser:
-    def __init__(self, users: UserRepository, faces: FaceRecognizer, hasher: PasswordHasher):
+    def __init__(
+        self,
+        users: UserRepository,
+        roles: RoleRepository,
+        faces: FaceRecognizer,
+        hasher: PasswordHasher,
+    ):
         self._users = users
+        self._roles = roles
         self._faces = faces
         self._hasher = hasher
 
     def execute(self, command: RegisterUserCommand) -> User:
         if self._users.get_by_email(command.email):
             raise EmailAlreadyRegisteredError()
+
+        role = next((role for role in self._roles.list() if role.name == command.role_name), None)
+        if role is None:
+            raise RoleNotFoundError()
 
         ensure_enrollment_photo_limit(len(command.extra_images))
         if command.extra_images and not self._faces.supports_extra_images:
@@ -54,7 +74,7 @@ class RegisterUser:
                 name=command.name,
                 email=command.email,
                 password_hash=self._hasher.hash(command.password),
-                role_id=command.role_id,
+                role_id=role.id,
                 area_id=command.area_id,
                 place_id=command.place_id,
                 face_id=face_id,
@@ -101,3 +121,40 @@ class UserQueries:
 
     def list(self) -> list[User]:
         return self._users.list()
+
+
+class ChangeUserRole:
+    """Change a user's role.
+
+    Through the API (default) an admin may promote users but never change
+    another admin's role, so admins cannot remove each other. The server
+    command line passes ``can_demote_admins=True``; even then the system
+    always keeps at least one admin.
+    """
+
+    def __init__(
+        self, users: UserRepository, roles: RoleRepository, *, can_demote_admins: bool = False
+    ):
+        self._users = users
+        self._roles = roles
+        self._can_demote_admins = can_demote_admins
+
+    def execute(self, user_id: str, role_id: int) -> User:
+        user = self._users.get_by_id(user_id)
+        if user is None:
+            raise UserNotFoundError()
+        role = self._roles.get(role_id)
+        if role is None:
+            raise RoleNotFoundError()
+
+        if _is_admin(user) and role.name != ADMIN_ROLE:
+            if not self._can_demote_admins:
+                raise AdminDemotionNotAllowedError()
+            if sum(1 for other in self._users.list() if _is_admin(other)) <= 1:
+                raise LastAdminRoleError()
+
+        return self._users.update_role(user_id, role.id)
+
+
+def _is_admin(user: User) -> bool:
+    return user.role is not None and user.role.name == ADMIN_ROLE

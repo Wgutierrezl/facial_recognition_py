@@ -196,7 +196,7 @@ flowchart LR
 | Domain | `app/domain` | Standard library only |
 | Application | `app/application` | Domain |
 | Adapters | `app/adapters/inbound/http`, `app/adapters/outbound/*` | Application, domain, their own framework |
-| Composition root | `app/config` (`settings.py`, `container.py`), `app/main.py` | Everything |
+| Composition root | `app/config` (`settings.py`, `container.py`) and the entry points `app/main.py`, `app/bootstrap_admin.py`, `app/set_user_role.py` | Everything |
 
 Key decisions:
 
@@ -211,7 +211,11 @@ Known legacy bugs kept on purpose (see `tests/api/test_known_bugs.py`, marked `x
 1. Not-found and invalid-credential errors surface as HTTP 500 (or 400 for `getActualAttendance` and the report).
 2. Registration indexes the face before saving the user. If the insert fails (for example a duplicate `name`), the face stays in the gallery and blocks that face from registering again.
 3. Shifts crossing midnight cannot be closed (`registerExit` only looks at today's record) and `worked_hours` would be negative.
-4. `/api/roles`, `/api/areas`, `/api/places` create endpoints and `/api/rekognition/*` have no authentication.
+
+Fixed:
+
+- The `/api/roles`, `/api/areas` and `/api/places` create endpoints and `/api/rekognition/*` now require the `admin` role (401 without a token, 403 for other roles).
+- `registerUser` used to trust the `role_id` sent by the client, so anyone could register as an admin. Public registration now always grants the `employee` role and ignores `role_id`. The first admin is created with `python -m app.bootstrap_admin` (see `backend/README.md`); after that, an admin promotes users with `PUT /api/users/updateUserRole/{user_id}`. The API never changes an admin's role, so admins cannot remove each other; `python -m app.set_user_role` demotes an admin from the server and never removes the last one. A role change applies from the user's next login, because the role travels in the JWT: a demoted admin keeps admin access until their current token expires.
 
 ---
 

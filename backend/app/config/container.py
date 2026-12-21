@@ -41,9 +41,16 @@ from app.application.use_cases.attendance import (
     RegisterEntrance,
     RegisterExit,
 )
+from app.application.use_cases.bootstrap import BootstrapAdmin
 from app.application.use_cases.catalog import AreaUseCases, PlaceUseCases, RoleUseCases
 from app.application.use_cases.face_collection import ManageFaceCollection
-from app.application.use_cases.users import LoginByFace, LoginManually, RegisterUser, UserQueries
+from app.application.use_cases.users import (
+    ChangeUserRole,
+    LoginByFace,
+    LoginManually,
+    RegisterUser,
+    UserQueries,
+)
 from app.config.settings import Settings
 
 
@@ -152,7 +159,18 @@ class Container:
 
     def register_user(self, session: Session) -> RegisterUser:
         return RegisterUser(
-            SqlAlchemyUserRepository(session), self.face_recognizer, self.password_hasher
+            SqlAlchemyUserRepository(session),
+            SqlAlchemyRoleRepository(session),
+            self.face_recognizer,
+            self.password_hasher,
+        )
+
+    def bootstrap_admin(self, session: Session) -> BootstrapAdmin:
+        return BootstrapAdmin(
+            SqlAlchemyRoleRepository(session),
+            SqlAlchemyAreaRepository(session),
+            SqlAlchemyPlaceRepository(session),
+            self.register_user(session),
         )
 
     def login_manually(self, session: Session) -> LoginManually:
@@ -163,6 +181,15 @@ class Container:
     def login_by_face(self, session: Session) -> LoginByFace:
         return LoginByFace(
             SqlAlchemyUserRepository(session), self.face_recognizer, self.token_service
+        )
+
+    def change_user_role(
+        self, session: Session, *, can_demote_admins: bool = False
+    ) -> ChangeUserRole:
+        return ChangeUserRole(
+            SqlAlchemyUserRepository(session),
+            SqlAlchemyRoleRepository(session),
+            can_demote_admins=can_demote_admins,
         )
 
     def user_queries(self, session: Session) -> UserQueries:

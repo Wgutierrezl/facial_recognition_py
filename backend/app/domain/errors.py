@@ -61,6 +61,14 @@ class EnrollmentPhotosMismatchError(BusinessRuleViolationError):
     default_message = "The extra photos must show the same person as the main photo"
 
 
+class AdminDemotionNotAllowedError(BusinessRuleViolationError):
+    default_message = "An admin's role can only be changed with the server command line"
+
+
+class LastAdminRoleError(BusinessRuleViolationError):
+    default_message = "The last admin cannot lose the admin role"
+
+
 class MultiPhotoEnrollmentNotSupportedError(BusinessRuleViolationError):
     default_message = "Extra photos are not supported by the configured face provider"
 

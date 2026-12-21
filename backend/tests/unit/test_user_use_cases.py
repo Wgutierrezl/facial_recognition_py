@@ -2,18 +2,23 @@ import pytest
 
 from app.application.dto import RegisterUserCommand
 from app.application.use_cases.users import (
+    ChangeUserRole,
     LoginByFace,
     LoginManually,
     RegisterUser,
     UserQueries,
 )
+from app.domain.entities import Role
 from app.domain.errors import (
+    AdminDemotionNotAllowedError,
     EmailAlreadyRegisteredError,
     EnrollmentPhotosMismatchError,
     FaceAlreadyRegisteredError,
     InvalidCredentialsError,
+    LastAdminRoleError,
     MultiPhotoEnrollmentNotSupportedError,
     NoFaceDetectedError,
+    RoleNotFoundError,
     TooManyEnrollmentPhotosError,
     UserNotFoundError,
 )
@@ -40,19 +45,19 @@ def faces():
 
 @pytest.fixture
 def register(users, faces):
-    return RegisterUser(users, faces, FakePasswordHasher())
+    return RegisterUser(users, users.roles, faces, FakePasswordHasher())
 
 
-def command(name="alice", image=b"alice-face", email=None, extra_images=()):
+def command(name="alice", image=b"alice-face", email=None, extra_images=(), role_name=None):
     return RegisterUserCommand(
         name=name,
         email=email or f"{name}@example.com",
         password="pw",
-        role_id=1,
         area_id=1,
         place_id=1,
         image=image,
         extra_images=extra_images,
+        **({"role_name": role_name} if role_name else {}),
     )
 
 
@@ -68,6 +73,27 @@ def test_register_user_indexes_face_and_hashes_password(register, users, faces):
     assert stored.area.name == "Engineering"
     assert stored.place.name == "HQ"
     assert faces.indexed_external_ids[0] != user.user_id  # opaque external id
+
+
+def test_register_user_grants_the_role_named_in_the_command(register, users):
+    users.roles.add(Role(id=None, name="admin"))
+
+    employee = register.execute(command())
+    admin = register.execute(command(name="root", image=b"root-face", role_name="admin"))
+
+    assert users.get_by_id(employee.user_id).role.name == "employee"
+    assert users.get_by_id(admin.user_id).role.name == "admin"
+
+
+def test_register_user_without_the_role_in_the_catalog_touches_no_face(faces):
+    users = InMemoryUserRepository()
+    register = RegisterUser(users, users.roles, faces, FakePasswordHasher())
+
+    with pytest.raises(RoleNotFoundError):
+        register.execute(command())
+
+    assert faces.searches == []
+    assert users.list() == []
 
 
 def test_register_user_with_taken_email_does_not_touch_faces(register, faces):
@@ -203,3 +229,81 @@ def test_user_queries(register, users):
     assert [u.user_id for u in queries.list()] == [user.user_id]
     with pytest.raises(UserNotFoundError):
         queries.get("ghost")
+
+
+# --- Changing roles ----------------------------------------------------------
+
+
+@pytest.fixture
+def change_role(users):
+    return ChangeUserRole(users, users.roles)
+
+
+@pytest.fixture
+def admin_role(users):
+    return users.roles.add(Role(id=None, name="admin"))
+
+
+def test_change_user_role_promotes_an_employee(register, users, change_role, admin_role):
+    alice = register.execute(command())
+
+    updated = change_role.execute(alice.user_id, admin_role.id)
+
+    assert updated.role == admin_role
+    assert users.get_by_id(alice.user_id).role == admin_role
+
+
+def test_change_user_role_rejects_unknown_user_or_role(register, users, change_role, admin_role):
+    alice = register.execute(command())
+
+    with pytest.raises(UserNotFoundError):
+        change_role.execute("ghost", admin_role.id)
+    with pytest.raises(RoleNotFoundError):
+        change_role.execute(alice.user_id, 999)
+
+    assert users.get_by_id(alice.user_id).role.name == "employee"
+
+
+def test_an_admin_cannot_be_demoted_through_the_api_use_case(
+    register, users, change_role, admin_role
+):
+    root = register.execute(command(name="root", image=b"root-face", role_name="admin"))
+    register.execute(command(name="ops", image=b"ops-face", role_name="admin"))
+    employee_role_id = register.execute(command()).role_id
+
+    with pytest.raises(AdminDemotionNotAllowedError) as error:
+        change_role.execute(root.user_id, employee_role_id)
+
+    assert str(error.value) == (
+        "An admin's role can only be changed with the server command line"
+    )
+    assert users.get_by_id(root.user_id).role == admin_role
+
+
+def test_the_server_command_demotes_an_admin_while_another_admin_remains(
+    register, users, admin_role
+):
+    root = register.execute(command(name="root", image=b"root-face", role_name="admin"))
+    register.execute(command(name="ops", image=b"ops-face", role_name="admin"))
+    employee_role_id = register.execute(command()).role_id
+    server = ChangeUserRole(users, users.roles, can_demote_admins=True)
+
+    assert server.execute(root.user_id, employee_role_id).role.name == "employee"
+
+
+def test_the_server_command_never_demotes_the_last_admin(register, users, admin_role):
+    root = register.execute(command(name="root", image=b"root-face", role_name="admin"))
+    employee_role_id = register.execute(command()).role_id
+    server = ChangeUserRole(users, users.roles, can_demote_admins=True)
+
+    with pytest.raises(LastAdminRoleError) as error:
+        server.execute(root.user_id, employee_role_id)
+
+    assert str(error.value) == "The last admin cannot lose the admin role"
+    assert users.get_by_id(root.user_id).role == admin_role
+
+
+def test_keeping_an_admin_as_admin_is_allowed(register, change_role, admin_role):
+    root = register.execute(command(name="root", image=b"root-face", role_name="admin"))
+
+    assert change_role.execute(root.user_id, admin_role.id).role == admin_role

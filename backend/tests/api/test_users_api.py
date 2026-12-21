@@ -2,6 +2,7 @@
 
 import os
 
+import pytest
 from jose import jwt
 
 from tests.api.helpers import (
@@ -32,6 +33,37 @@ def test_register_user_returns_profile_with_nested_catalog(client, catalog):
     }
     assert body["face_id"]
     assert body["user_id"]
+
+
+def test_register_user_always_creates_an_employee_even_if_admin_is_requested(
+    client, catalog
+):
+    response = register_user(client, catalog, "mallory", role_id=catalog.admin_role_id)
+
+    assert response.status_code == 200
+    assert response.json()["role"] == {"id": catalog.employee_role_id, "name": "employee"}
+    token = login(client, "mallory@example.com").json()["token"]
+    forbidden = client.get(
+        "/api/users/getAllUsers", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert forbidden.status_code == 403
+
+
+def test_register_user_without_role_id_creates_an_employee(client, catalog):
+    response = client.post(
+        "/api/users/registerUser",
+        data={
+            "name": "alice",
+            "email": "alice@example.com",
+            "password": PASSWORD,
+            "area_id": str(catalog.area_id),
+            "place_id": str(catalog.place_id),
+        },
+        files=image_file(b"alice-face", field="file"),
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["role"]["name"] == "employee"
 
 
 def test_register_user_with_taken_email_is_rejected(client, catalog):
@@ -259,3 +291,75 @@ def test_admin_gets_unknown_user_by_id_fails(client, catalog):
 
     assert response.status_code == 500
     assert response.json() == {"detail": "Internal Server Error (): 401: Invalid credentials ()"}
+
+
+# --- PUT /api/users/updateUserRole/{user_id} ------------------------------
+
+
+def update_role(client, user_id, role_id, headers=None):
+    return client.put(
+        f"/api/users/updateUserRole/{user_id}", json={"role_id": role_id}, headers=headers or {}
+    )
+
+
+def test_admin_promotes_an_employee_who_gets_admin_rights_on_next_login(client, catalog):
+    admin = create_logged_user(client, catalog, "root", admin=True)
+    alice = create_logged_user(client, catalog, "alice")
+
+    response = update_role(client, alice.user_id, catalog.admin_role_id, admin.headers)
+
+    assert response.status_code == 200
+    assert response.json()["user_id"] == alice.user_id
+    assert response.json()["role"] == {"id": catalog.admin_role_id, "name": "admin"}
+    token = login(client, alice.email).json()["token"]
+    listed = client.get("/api/users/getAllUsers", headers={"Authorization": f"Bearer {token}"})
+    assert listed.status_code == 200
+
+
+def test_update_user_role_requires_an_admin_token(client, catalog):
+    alice = create_logged_user(client, catalog, "alice")
+
+    without_token = update_role(client, alice.user_id, catalog.admin_role_id)
+    as_employee = update_role(client, alice.user_id, catalog.admin_role_id, alice.headers)
+
+    assert without_token.status_code == 401
+    assert as_employee.status_code == 403
+    assert as_employee.json() == {"detail": "You don't have permission to perform this action"}
+    assert login(client, alice.email).json()["rol"] == "employee"
+
+
+def test_update_user_role_with_unknown_user_or_role_is_not_found(client, catalog):
+    admin = create_logged_user(client, catalog, "root", admin=True)
+
+    unknown_user = update_role(client, "ghost", catalog.admin_role_id, admin.headers)
+    unknown_role = update_role(client, admin.user_id, 999, admin.headers)
+
+    assert unknown_user.status_code == 404
+    assert unknown_user.json() == {"detail": "User not found"}
+    assert unknown_role.status_code == 404
+    assert unknown_role.json() == {"detail": "Role not found"}
+
+
+@pytest.mark.parametrize("target", ["self", "another admin"])
+def test_admins_cannot_be_demoted_through_the_api(client, catalog, target):
+    admin = create_logged_user(client, catalog, "root", admin=True)
+    other = create_logged_user(client, catalog, "ops", admin=True)
+    victim = admin if target == "self" else other
+
+    response = update_role(client, victim.user_id, catalog.employee_role_id, admin.headers)
+
+    assert response.status_code == 400
+    assert response.json() == {
+        "detail": "An admin's role can only be changed with the server command line"
+    }
+    assert login(client, victim.email).json()["rol"] == "admin"
+
+
+def test_update_user_role_without_role_id_is_unprocessable(client, catalog):
+    admin = create_logged_user(client, catalog, "root", admin=True)
+
+    response = client.put(
+        f"/api/users/updateUserRole/{admin.user_id}", json={}, headers=admin.headers
+    )
+
+    assert response.status_code == 422

@@ -7,6 +7,11 @@ from datetime import date, datetime, time
 from app.domain.entities import Attendance
 from app.domain.errors import EntranceAlreadyRegisteredError, TooManyEnrollmentPhotosError
 
+# Role names the application relies on. Public registration always grants
+# EMPLOYEE_ROLE; only the bootstrap command creates ADMIN_ROLE users.
+ADMIN_ROLE = "admin"
+EMPLOYEE_ROLE = "employee"
+
 # Extra photos a user may enroll besides the main one (3 photos in total).
 MAX_EXTRA_ENROLLMENT_PHOTOS = 2
 
