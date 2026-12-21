@@ -17,9 +17,9 @@ ZOO="https://github.com/opencv/opencv_zoo/raw/main/models"
 YUNET_URL="$ZOO/face_detection_yunet/face_detection_yunet_2023mar.onnx"
 SFACE_URL="$ZOO/face_recognition_sface/face_recognition_sface_2021dec.onnx"
 
-# TODO: pin the official checksums after the first verified download.
-YUNET_SHA256="${YUNET_SHA256:-}"
-SFACE_SHA256="${SFACE_SHA256:-}"
+# Checksums of the opencv_zoo files downloaded on 2026-12-21.
+YUNET_SHA256="${YUNET_SHA256:-8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4}"
+SFACE_SHA256="${SFACE_SHA256:-0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79}"
 
 mkdir -p "$TARGET_DIR"
 # Model files are binary artifacts: never commit them.
