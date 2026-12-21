@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import quote_plus
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     database_password: str | None = None
     database_name: str = "rekognition"
     database_ssl_ca: Path | None = BACKEND_DIR / "certs" / "global-bundle.pem"
+
+    @field_validator("database_ssl_ca", mode="before")
+    @classmethod
+    def _empty_ssl_ca_disables_custom_ca(cls, value: object) -> object:
+        return None if value == "" else value
 
     # Security
     jwt_secret_key: str

@@ -9,13 +9,16 @@ services:
     env_file:
       - .env
 
+    environment:
+      SQLITE_PATH: /app/data/recognition.db
+
     ports:
       - "8000:8000"
 
     volumes:
       - ./app:/app/app
       - ./certs:/app/certs
-      - ./recognition.db:/app/recognition.db
+      - ./data:/app/data
 
     command: >
       uvicorn app.main:app

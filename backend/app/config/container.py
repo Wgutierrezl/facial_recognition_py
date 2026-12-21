@@ -68,7 +68,13 @@ def build_engine(settings: Settings) -> Engine:
         return create_engine(url, connect_args={"check_same_thread": False})
 
     connect_args = {}
-    if settings.database_ssl_ca and settings.database_ssl_ca.exists():
+    if settings.database_ssl_ca is not None:
+        if not settings.database_ssl_ca.exists():
+            raise FileNotFoundError(
+                f"DATABASE_SSL_CA file not found: {settings.database_ssl_ca}. "
+                "Download the RDS CA bundle, or set DATABASE_SSL_CA to an empty value "
+                "to connect without a custom CA."
+            )
         connect_args["ssl"] = {"ca": str(settings.database_ssl_ca)}
     return create_engine(
         url, pool_pre_ping=True, pool_recycle=3600, connect_args=connect_args, echo=False

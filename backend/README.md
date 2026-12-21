@@ -82,7 +82,7 @@ All endpoints use the `/api` prefix, except `/health`. Swagger UI: `http://local
 | `DATABASE_USER` | No | `admin` | MySQL user. |
 | `DATABASE_PASSWORD` | In production | — | MySQL password (URL-escaped automatically). |
 | `DATABASE_NAME` | No | `rekognition` | MySQL database. |
-| `DATABASE_SSL_CA` | No | `certs/global-bundle.pem` | CA bundle for TLS, used when the file exists. |
+| `DATABASE_SSL_CA` | No | `certs/global-bundle.pem` | CA bundle for MySQL TLS. Startup fails if the file is missing; set it to an empty value to connect without a custom CA. |
 | `FACE_PROVIDER` | No | `rekognition` | `rekognition` (AWS) or `opencv` (local, free). See [Face providers](#face-providers). |
 | `REKOGNITION_COLLECTION_ID` | For face features | — | Rekognition collection. Without it the API starts but face endpoints fail. |
 | `REKOGNITION_FACE_MATCH_THRESHOLD` | No | `80` | Minimum similarity for a match. |
@@ -132,7 +132,7 @@ cp .env.example .env        # set JWT_SECRET_KEY at least
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-With Docker Compose: `docker compose up --build`. Tables are created on startup.
+With Docker Compose: `docker compose up --build`. Tables are created on startup. The SQLite file lives in `backend/data/recognition.db` (mounted at `/app/data`).
 
 ---
 

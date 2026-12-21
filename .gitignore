@@ -13,3 +13,6 @@ __pycache__/
 !.env.example
 .ruff_cache/
 .coverage
+
+# Local SQLite data mounted by docker compose
+backend/data/
