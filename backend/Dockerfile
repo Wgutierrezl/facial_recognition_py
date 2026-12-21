@@ -13,7 +13,6 @@ COPY certs ./certs
 
 # 📦 Copiar app
 COPY app ./app
-COPY recognition.db ./recognition.db
 
 EXPOSE 8000
 

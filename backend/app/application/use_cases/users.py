@@ -1,0 +1,95 @@
+"""User registration, authentication and lookups."""
+
+from __future__ import annotations
+
+from uuid import uuid4
+
+from app.application.dto import RegisterUserCommand, SessionInfo
+from app.application.ports import FaceRecognizer, PasswordHasher, TokenService, UserRepository
+from app.domain.entities import User
+from app.domain.errors import (
+    EmailAlreadyRegisteredError,
+    FaceAlreadyRegisteredError,
+    InvalidCredentialsError,
+    UserNotFoundError,
+)
+
+
+def _session_for(user: User, tokens: TokenService) -> SessionInfo:
+    return SessionInfo(
+        user_id=user.user_id,
+        name=user.name,
+        role=user.role.name if user.role else "",
+        token=tokens.issue(user),
+    )
+
+
+class RegisterUser:
+    def __init__(self, users: UserRepository, faces: FaceRecognizer, hasher: PasswordHasher):
+        self._users = users
+        self._faces = faces
+        self._hasher = hasher
+
+    def execute(self, command: RegisterUserCommand) -> User:
+        if self._users.get_by_email(command.email):
+            raise EmailAlreadyRegisteredError()
+
+        if self._faces.search_face(command.image):
+            raise FaceAlreadyRegisteredError()
+
+        self._faces.ensure_ready()
+        face_id = self._faces.index_face(command.image, external_id=str(uuid4()))
+
+        return self._users.add(
+            User(
+                user_id=str(uuid4()),
+                name=command.name,
+                email=command.email,
+                password_hash=self._hasher.hash(command.password),
+                role_id=command.role_id,
+                area_id=command.area_id,
+                place_id=command.place_id,
+                face_id=face_id,
+            )
+        )
+
+
+class LoginManually:
+    def __init__(self, users: UserRepository, hasher: PasswordHasher, tokens: TokenService):
+        self._users = users
+        self._hasher = hasher
+        self._tokens = tokens
+
+    def execute(self, email: str, password: str) -> SessionInfo:
+        user = self._users.get_by_email(email)
+        if user is None or not self._hasher.verify(password, user.password_hash):
+            raise InvalidCredentialsError()
+        return _session_for(user, self._tokens)
+
+
+class LoginByFace:
+    def __init__(self, users: UserRepository, faces: FaceRecognizer, tokens: TokenService):
+        self._users = users
+        self._faces = faces
+        self._tokens = tokens
+
+    def execute(self, image: bytes) -> SessionInfo:
+        face_id = self._faces.search_face(image)
+        user = self._users.get_by_face_id(face_id) if face_id else None
+        if user is None:
+            raise UserNotFoundError()
+        return _session_for(user, self._tokens)
+
+
+class UserQueries:
+    def __init__(self, users: UserRepository):
+        self._users = users
+
+    def get(self, user_id: str) -> User:
+        user = self._users.get_by_id(user_id)
+        if user is None:
+            raise UserNotFoundError()
+        return user
+
+    def list(self) -> list[User]:
+        return self._users.list()

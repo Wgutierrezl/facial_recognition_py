@@ -1,151 +1,161 @@
 # Backend — Facil Rekognition
 
-API REST para el sistema de control de asistencia por reconocimiento facial. Construida con FastAPI siguiendo una arquitectura en capas (controllers → services → repositories → models).
+REST API for attendance control with face recognition. FastAPI, hexagonal architecture (ports and adapters). See `../docs/ARQUITECTURA.md` for the dependency-rule diagram and design decisions.
 
 ---
 
-## Arquitectura en capas
+## Layout
 
 ```
-controllers/   ← Routers FastAPI: reciben HTTP, validan con Pydantic, llaman a services
-    ↓
-services/      ← Lógica de negocio: orquesta repositorios + servicios externos (Rekognition)
-    ↓
-repositories/  ← Acceso a datos: consultas SQLAlchemy sobre los modelos ORM
-    ↓
-models/        ← Definición de tablas (SQLAlchemy declarative)
+app/
+├── domain/                 # Entities (dataclasses), business rules, domain errors. No frameworks.
+├── application/
+│   ├── ports.py            # Repository, FaceRecognizer, PasswordHasher, TokenService, ReportExporter, Clock
+│   ├── dto.py              # Commands, filters, read models
+│   └── use_cases/          # catalog, users, attendance, face_collection
+├── adapters/
+│   ├── inbound/http/       # FastAPI routers, schemas, auth/role dependencies, legacy error envelopes
+│   └── outbound/
+│       ├── sqlalchemy/     # ORM models (legacy schema), mappers, repositories
+│       ├── aws/            # AWS Rekognition FaceRecognizer
+│       ├── opencv/         # Local OpenCV YuNet + SFace FaceRecognizer (free, no cloud)
+│       ├── excel/          # openpyxl attendance report
+│       ├── security/       # JWT (python-jose), Argon2 (passlib)
+│       └── system/         # System clock
+├── config/
+│   ├── settings.py         # Environment configuration (pydantic-settings)
+│   └── container.py        # Composition root: wires adapters into use cases
+└── main.py                 # ASGI entry point (uvicorn app.main:app)
 ```
 
-Módulos de soporte:
-
-| Módulo | Descripción |
-|---|---|
-| `config/db_config.py` | Engine SQLAlchemy. Selecciona SQLite (dev) o MySQL RDS (prod) según `ENVIRONMENT` |
-| `dependencie/` | Dependencias inyectables de FastAPI: sesión DB, usuario actual (JWT), guard de roles |
-| `schemas/` | Schemas Pydantic para request bodies y response models |
-| `security/hash_service.py` | Hashing de contraseñas con Argon2 |
-| `security/token_service.py` | Creación y verificación de tokens JWT (HS256). Lee `JWT_SECRET_KEY` de entorno |
+Dependency rule: `domain` ← `application` ← `adapters` ← `config`. Only `config` and `main.py` know concrete adapters. `tests/unit/test_architecture.py` fails if an inner layer imports an outer one.
 
 ---
 
-## Referencia de endpoints
+## Endpoints
 
-Todos los endpoints tienen el prefijo `/api`. La documentación interactiva (Swagger UI) está disponible en `http://localhost:8000/docs`.
+All endpoints use the `/api` prefix, except `/health`. Swagger UI: `http://localhost:8000/docs`.
 
-### `/api/users`
-
-| Método | Path | Auth | Body | Respuesta |
+| Method | Path | Auth | Body | Response |
 |---|---|---|---|---|
-| `POST` | `/api/users/registerUser` | No | `multipart/form-data`: `name`, `email`, `password`, `role_id`, `area_id`, `place_id`, `image` (archivo) | `UserResponse` |
-| `POST` | `/api/users/searchUserByFace` | No | `multipart/form-data`: `image` (archivo) | `SessionData` (JWT) |
-| `POST` | `/api/users/loginManually` | No | `form`: `username` (email), `password` | `SessionData` (JWT) |
-| `GET` | `/api/users/getAllUsers` | JWT · admin | — | `List[UserResponse]` |
+| `POST` | `/api/users/registerUser` | No | multipart: `name`, `email`, `password`, `role_id`, `area_id`, `place_id`, `file` | `UserResponse` |
+| `POST` | `/api/users/searchUserByFace` | No | multipart: `image` | `SessionData` |
+| `POST` | `/api/users/loginManually` | No | JSON: `{ email, password }` | `SessionData` |
+| `GET` | `/api/users/getAllUsers` | JWT · admin | — | `UserResponse[]` |
 | `GET` | `/api/users/getProfile` | JWT | — | `UserResponse` |
 | `GET` | `/api/users/getUserById/{user_id}` | JWT · admin | — | `UserResponse` |
-
-### `/api/attendance`
-
-| Método | Path | Auth | Body | Respuesta |
-|---|---|---|---|---|
-| `POST` | `/api/attendance/registerEntrance` | JWT | `multipart/form-data`: `image`, `place_id` (form) | `AttendanceResponse` |
-| `POST` | `/api/attendance/registerExit` | JWT | `multipart/form-data`: `image` | `AttendanceResponse` |
-| `GET` | `/api/attendance/getMyAttendance` | JWT | — | `List[AttendanceResponse]` |
-| `GET` | `/api/attendance/getAttendanceByUserId/{user_id}` | JWT · admin | — | `List[AttendanceResponse]` |
-| `GET` | `/api/attendance/getAllAttendance` | JWT · admin | — | `List[AttendanceResponse]` |
+| `POST` | `/api/attendance/registerEntrance` | JWT | multipart: `place_id`, `image` | `AttendanceResponse` |
+| `POST` | `/api/attendance/registerExit` | JWT | multipart: `image` | `AttendanceResponse` |
+| `GET` | `/api/attendance/getMyAttendance` | JWT | — | `AttendanceResponse[]` |
+| `GET` | `/api/attendance/getAttendanceByUserId/{user_id}` | JWT · admin | — | `AttendanceResponse[]` |
+| `GET` | `/api/attendance/getAllAttendance` | JWT · admin | — | `AttendanceResponse[]` |
 | `GET` | `/api/attendance/getActualAttendance` | JWT | — | `AttendanceResponse` |
-| `POST` | `/api/attendance/createReportAttendance` | JWT · admin | `JSON`: `{ start_date, end_date, user_id? }` | `StreamingResponse` (.xlsx) |
-
-### `/api/areas`
-
-| Método | Path | Auth | Body | Respuesta |
-|---|---|---|---|---|
-| `POST` | `/api/areas/createArea` | No | `JSON`: `{ name }` | `AreaResponse` |
+| `POST` | `/api/attendance/createReportAttendance` | JWT · admin | JSON: `{ user_id?, place_id?, area_id?, start_date?, end_date? }` | `.xlsx` file |
+| `POST` | `/api/areas/createArea` | No | JSON: `{ name }` | `AreaResponse` |
 | `GET` | `/api/areas/getAreaById/{area_id}` | No | — | `AreaResponse` |
-| `GET` | `/api/areas/getAllAreas` | No | — | `List[AreaResponse]` |
-
-### `/api/places`
-
-| Método | Path | Auth | Body | Respuesta |
-|---|---|---|---|---|
-| `POST` | `/api/places/createPlace` | No | `JSON`: `{ name, latitude, longitude, radius_meters }` | `PlaceResponse` |
+| `GET` | `/api/areas/getAllAreas` | No | — | `AreaResponse[]` |
+| `POST` | `/api/places/createPlace` | No | JSON: `{ name, latitude, longitude, radius_meters }` | `PlaceResponse` |
 | `GET` | `/api/places/getPlaceById/{place_id}` | No | — | `PlaceResponse` |
-| `GET` | `/api/places/getAllPlaces` | No | — | `List[PlaceResponse]` |
-
-### `/api/roles`
-
-| Método | Path | Auth | Body | Respuesta |
-|---|---|---|---|---|
-| `POST` | `/api/roles/createRole` | No | `JSON`: `{ name }` | `RoleResponse` |
+| `GET` | `/api/places/getAllPlaces` | No | — | `PlaceResponse[]` |
+| `POST` | `/api/roles/createRole` | No | JSON: `{ name }` | `RoleResponse` |
 | `GET` | `/api/roles/getRoleById/{role_id}` | No | — | `RoleResponse` |
-| `GET` | `/api/roles/getAllRoles` | No | — | `List[RoleResponse]` |
+| `GET` | `/api/roles/getAllRoles` | No | — | `RoleResponse[]` |
+| `POST` | `/api/rekognition/createCollection` | No | — | `{ message, status }` |
+| `DELETE` | `/api/rekognition/deleteCollection` | No | — | `{ message, status }` |
+| `GET` | `/health` | No | — | `{ "status": "ok" }` |
 
-### `/api/rekognition` (utilidades admin)
+`SessionData` is `{ user_id, name, rol, token }`. Error envelopes are legacy and intentionally preserved (several "not found" cases return 500); `tests/api` documents every one of them.
 
-| Método | Path | Auth | Body | Respuesta |
-|---|---|---|---|---|
-| `POST` | `/api/rekognition/createCollection` | No | `form`: `collection_id` | `{ message }` |
-| `DELETE` | `/api/rekognition/deleteCollection` | No | `form`: `collection_id` | `{ message }` |
+---
 
-### Otros
+## Environment variables
 
-| Método | Path | Auth | Descripción |
+| Variable | Required | Default | Description |
 |---|---|---|---|
-| `GET` | `/health` | No | Health check: `{ "status": "ok" }` |
+| `JWT_SECRET_KEY` | **Yes** | — | HS256 signing key. The app does not start without it. |
+| `JWT_EXPIRE_MINUTES` | No | `60` | Token lifetime. |
+| `ENVIRONMENT` | No | `development` | `development` uses SQLite; anything else uses MySQL. |
+| `DATABASE_URL` | No | — | Full SQLAlchemy URL. Overrides every other DB setting. |
+| `SQLITE_PATH` | No | `backend/recognition.db` | SQLite file in development. |
+| `DATABASE_HOST` | In production | — | MySQL host (no longer hardcoded). |
+| `DATABASE_PORT` | No | `3306` | MySQL port. |
+| `DATABASE_USER` | No | `admin` | MySQL user. |
+| `DATABASE_PASSWORD` | In production | — | MySQL password (URL-escaped automatically). |
+| `DATABASE_NAME` | No | `rekognition` | MySQL database. |
+| `DATABASE_SSL_CA` | No | `certs/global-bundle.pem` | CA bundle for MySQL TLS. Startup fails if the file is missing; set it to an empty value to connect without a custom CA. |
+| `FACE_PROVIDER` | No | `rekognition` | `rekognition` (AWS) or `opencv` (local, free). See [Face providers](#face-providers). |
+| `REKOGNITION_COLLECTION_ID` | For face features | — | Rekognition collection. Without it the API starts but face endpoints fail. |
+| `REKOGNITION_FACE_MATCH_THRESHOLD` | No | `80` | Minimum similarity for a match. |
+| `REKOGNITION_REGION` / `AWS_REGION` / `AWS_DEFAULT_REGION` | No | boto3 default chain | First one set wins. |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Outside AWS | — | Not needed with an IAM role. |
+| `OPENCV_DETECTOR_MODEL_PATH` | No | `backend/models/face_detection_yunet_2023mar.onnx` | YuNet face detector model (`FACE_PROVIDER=opencv`). |
+| `OPENCV_RECOGNIZER_MODEL_PATH` | No | `backend/models/face_recognition_sface_2021dec.onnx` | SFace face embedding model (`FACE_PROVIDER=opencv`). |
+| `OPENCV_COSINE_THRESHOLD` | No | `0.363` | Minimum cosine similarity for a match (SFace recommended value). Higher is stricter. |
+| `CORS_ORIGINS` | No | `*` in development, none elsewhere | Comma-separated list of allowed origins. |
+
+`backend/.env` is loaded automatically (also exported to the process so boto3 sees AWS credentials).
 
 ---
 
-## Flujo AWS Rekognition
+## Face providers
 
-### Registro de empleado (`POST /api/users/registerUser`)
+`FACE_PROVIDER` picks the `FaceRecognizer` adapter. Use cases are the same for both.
 
-```
-Cliente envía imagen (multipart)
-    │
-    ▼
-UserService.register_user()
-    ├── 1. search_faces_by_image(image_bytes)
-    │       → Si encuentra match → HTTP 409 (rostro ya registrado)
-    │
-    ├── 2. RekognitionService.create_collection(collection_id)
-    │       → Idempotente: ignora ResourceAlreadyExistsException
-    │
-    ├── 3. RekognitionService.index_face(collection_id, image_bytes, external_image_id)
-    │       → Devuelve FaceId de AWS
-    │
-    └── 4. UserRepository.create_user(... face_id=<FaceId de AWS> ...)
-            → Persiste usuario en DB
+| Provider | Where faces live | Cost | Needs |
+|---|---|---|---|
+| `rekognition` (default) | AWS Rekognition collection `REKOGNITION_COLLECTION_ID` | Paid per image | AWS credentials |
+| `opencv` | `face_embeddings` table in the app database | Free (Apache 2.0 models), CPU only | Two ONNX model files |
+
+The `opencv` adapter detects faces with OpenCV YuNet, keeps the largest face, computes a 128-float SFace embedding and stores it (float32 bytes) with a new UUID face id. A search returns the stored face with the highest cosine similarity when it is at or above `OPENCV_COSINE_THRESHOLD`. An image that cannot be decoded counts as "no face". `deleteCollection` empties the table; `createCollection` loads and checks the models.
+
+Download the models once (they are not committed; the script writes a `.gitignore` inside `backend/models/`):
+
+```bash
+cd backend
+./scripts/download_opencv_models.sh            # into backend/models/
+FACE_PROVIDER=opencv uvicorn app.main:app --reload
 ```
 
-### Fichaje de entrada (`POST /api/attendance/registerEntrance`)
+If a model file is missing, face endpoints fail with a message naming the missing path. In Docker, mount the folder: `-v "$PWD/models:/app/models"` (the default paths resolve to `/app/models/...`).
 
-```
-Cliente envía imagen + place_id (JWT requerido)
-    │
-    ▼
-AttendanceService.register_entrance()
-    ├── 1. RekognitionService.search_face(collection_id, image_bytes, threshold=80)
-    │       → Devuelve FaceId del match (o None)
-    │
-    ├── 2. UserRepository.get_user_by_face_id(returned_face_id)
-    │       → Verifica que el FaceId coincida con el usuario autenticado
-    │
-    └── 3. AttendanceRepository.create_attendance(user_id, place_id, work_date, entry_time)
-            → Crea registro de asistencia
-```
-
-### Fichaje de salida (`POST /api/attendance/registerExit`)
-
-```
-Igual que entrada, pero:
-    └── AttendanceRepository.update_exit(attendance_id, exit_time)
-            → Actualiza exit_time y calcula total_hours
-```
-
-**Parámetros Rekognition**: umbral de similitud `80%`, máximo `1` resultado por búsqueda. Las imágenes se envían como `bytes` directos; **no se usa S3**.
+Faces indexed by one provider are not visible to the other: switching providers means registering faces again (`users.face_id` stores the provider's id).
 
 ---
 
-## Esquema de base de datos
+## Run locally
+
+```bash
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env        # set JWT_SECRET_KEY at least
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+With Docker Compose: `docker compose up --build`. Tables are created on startup. The SQLite file lives in `backend/data/recognition.db` (mounted at `/app/data`).
+
+---
+
+## Tests
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+ruff check .
+pytest -q --cov=app --cov-report=term-missing
+```
+
+| Suite | Path | What it covers |
+|---|---|---|
+| Unit | `tests/unit` | Domain rules, every use case with in-memory fakes (`tests/fakes.py`: repositories, `FakeFaceRecognizer`, `FixedClock`, hasher, tokens, exporter), outbound adapters with stubs (Rekognition client stub, JWT, Argon2, Excel), settings, dependency rule. |
+| Integration | `tests/integration` | SQLAlchemy repositories on in-memory SQLite, including report filters and legacy schema names. |
+| API | `tests/api` | HTTP contract through `TestClient`: routes, fields, response shapes, status codes and error messages, characterized against the pre-refactor code (`main` @ `e8581f5`). Known legacy bugs are `xfail` tests in `test_known_bugs.py`. |
+
+No test calls AWS or the network. API tests build the app with `create_api(Container(settings, engine=<in-memory>, face_recognizer=FakeFaceRecognizer()))`.
+
+---
+
+## Database schema
 
 ```
 roles
@@ -161,17 +171,17 @@ places
   name           VARCHAR(100) UNIQUE NOT NULL
   latitude       VARCHAR(100) NOT NULL
   longitude      VARCHAR(100) NOT NULL
-  radius_meters  INT DEFAULT 50        ← geofencing (no aplicado en lógica de negocio)
+  radius_meters  INT DEFAULT 50        ← geofencing (not enforced)
 
 users
   user_id       VARCHAR(100) PK        ← UUID v4
   name          VARCHAR(100) UNIQUE NOT NULL
   email         VARCHAR(100) UNIQUE NOT NULL
-  password_hash VARCHAR(100) NULLABLE  ← nullable: usuarios solo-facial
+  password_hash VARCHAR(100) NULLABLE  ← nullable: face-only users
   role_id       INT FK → roles.id
   area_id       INT FK → areas.id
   place_id      INT FK → places.id
-  face_id       VARCHAR(100) UNIQUE NOT NULL  ← FaceId de AWS Rekognition
+  face_id       VARCHAR(100) UNIQUE NOT NULL  ← face id returned by the FaceRecognizer
 
 attendance
   id            INT PK AUTO_INCREMENT
@@ -184,102 +194,14 @@ attendance
   face_verified VARCHAR(100) DEFAULT 'yes'
 ```
 
-> El campo `face_verified` almacena el FaceId retornado por Rekognition (no un booleano). Es un artefacto de la implementación; semánticamente indica que la entrada fue verificada por reconocimiento facial.
+> `face_verified` stores the face id returned by the recognizer at check-in (not a boolean).
 
 ---
 
-## Setup local (SQLite)
-
-```bash
-# Desde la raíz del repositorio, en la rama facial_dev
-cd backend
-
-# Entorno virtual
-python -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-
-# Dependencias
-pip install -r requirements.txt
-
-# Variables de entorno
-cp .env.example .env
-# Editar .env: definir JWT_SECRET_KEY como mínimo obligatorio
-# Para reconocimiento facial: agregar credenciales AWS
-
-# Iniciar servidor
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-Con Docker Compose (incluye recarga en caliente por volumen):
-
-```bash
-cd backend
-docker compose up --build
-```
-
-> En modo `development` (default) se usa SQLite (`recognition.db` en la raíz de `backend/`). Las tablas se crean automáticamente al iniciar.
-
 ---
 
-## Setup producción (MySQL RDS + Docker)
+## Known limitations
 
-```bash
-# Desde la raíz del repositorio
-# Variables de entorno necesarias en .env:
-#   ENVIRONMENT=production
-#   DATABASE_PASSWORD=<password RDS>
-#   JWT_SECRET_KEY=<clave generada>
-#   AWS_ACCESS_KEY_ID=<clave IAM>
-#   AWS_SECRET_ACCESS_KEY=<secreto IAM>
-#   AWS_DEFAULT_REGION=us-east-1
-#   REKOGNITION_COLLECTION_ID=users_collection
-
-docker compose up --build
-```
-
-El SSL con RDS requiere el certificado `backend/certs/global-bundle.pem`. En producción (ECS), las credenciales AWS se proveen vía IAM Task Role (no env vars).
-
----
-
-## Variables de entorno
-
-| Variable | Requerida | Default | Descripción |
-|---|---|---|---|
-| `ENVIRONMENT` | No | `development` | `development` → SQLite · `production` → MySQL RDS |
-| `JWT_SECRET_KEY` | **Sí** | — | Clave de firma JWT (HS256). Sin esta variable el servidor **no inicia** (`RuntimeError`). Generar con `openssl rand -base64 64` |
-| `AWS_ACCESS_KEY_ID` | En prod | — | Credencial IAM de AWS. En ECS se usa IAM Task Role (no necesita env var) |
-| `AWS_SECRET_ACCESS_KEY` | En prod | — | Secreto de la credencial IAM |
-| `AWS_DEFAULT_REGION` | No | `us-east-1` (hardcoded en `RekognitionService`) | Región de AWS Rekognition |
-| `REKOGNITION_COLLECTION_ID` | En prod | — | ID de la colección Rekognition. En el código de servicios está hardcodeado como `"users_collection"` |
-| `DATABASE_PASSWORD` | Solo en prod | — | Password del usuario `admin` en RDS MySQL |
-
-> `JWT_SECRET_KEY` se lee con `os.getenv("JWT_SECRET_KEY")` en `app/security/token_service.py`. Si la variable no está definida, el servidor lanza `RuntimeError` al arrancar — es un fail-fast intencional.
-
----
-
-## Dependencias principales
-
-```
-fastapi          — framework web
-uvicorn          — servidor ASGI
-sqlalchemy       — ORM
-pydantic         — validación de schemas
-boto3            — cliente AWS (Rekognition)
-python-jose      — JWT (HS256)
-passlib + argon2-cffi — hashing de contraseñas (Argon2)
-openpyxl + pandas — generación de reportes Excel
-pymysql          — driver MySQL (producción)
-python-dotenv    — carga de .env
-pillow           — importado (procesamiento de imagen vía Rekognition bytes)
-python-multipart — uploads de archivos en FastAPI
-```
-
----
-
-## Limitaciones conocidas
-
-- **Sin Alembic**: el esquema se gestiona con `Base.metadata.create_all()`. No hay migraciones — cambios en modelos requieren recrear tablas manualmente en producción.
-- **Geofencing no implementado**: `Place` tiene `latitude`, `longitude`, `radius_meters`, pero la lógica de validación de ubicación nunca se aplicó en los endpoints de asistencia.
-- **`RekognitionService` instanciado por request**: crea un cliente boto3 nuevo en cada llamada. No es crítico para demo pero sería un singleton en producción real.
-- **`datetime.utcnow()` deprecado en Python 3.12+**: `token_service.py` usa `datetime.utcnow()`. Migrar a `datetime.now(timezone.utc)`.
-- **CORS abierto**: `allow_origins=["*"]` en `main.py`. Válido para demo, debe restringirse en producción.
+- **No Alembic**: tables are created with `create_all()` at startup; schema changes need manual migration.
+- **Geofencing not applied**: `Place.latitude/longitude/radius_meters` are stored but never checked.
+- **Legacy error envelopes and bugs** are kept on purpose; see `../docs/ARQUITECTURA.md`.
