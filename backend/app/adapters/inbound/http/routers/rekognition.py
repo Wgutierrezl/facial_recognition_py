@@ -4,10 +4,14 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.adapters.inbound.http.dependencies import get_container
+from app.adapters.inbound.http.dependencies import get_container, require_roles
 from app.application.use_cases.face_collection import ManageFaceCollection
 
-router = APIRouter(prefix="/rekognition", tags=["Rekognition"])
+router = APIRouter(
+    prefix="/rekognition",
+    tags=["Rekognition"],
+    dependencies=[Depends(require_roles("admin"))],
+)
 
 
 def provide_face_collection(container: Any = Depends(get_container)) -> ManageFaceCollection:

@@ -1,5 +1,8 @@
 """Composition-root behavior visible through HTTP (configuration, CORS, startup)."""
 
+
+import os
+
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, inspect
 from sqlalchemy.pool import StaticPool
@@ -9,11 +12,13 @@ from app.adapters.outbound.aws.rekognition import RekognitionFaceRecognizer
 from app.adapters.outbound.opencv.face_recognizer import OpenCvFaceRecognizer
 from app.config.container import Container, UnconfiguredFaceRecognizer, build_face_recognizer
 from app.config.settings import Settings
-from tests.api.helpers import register_user, seed_catalog
+from tests.api.helpers import admin_headers, register_user, seed_catalog
 
 
 def build_client(**settings_values):
-    settings = Settings(_env_file=None, jwt_secret_key="secret", **settings_values)
+    settings = Settings(
+        _env_file=None, jwt_secret_key=os.environ["JWT_SECRET_KEY"], **settings_values
+    )
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
@@ -37,7 +42,7 @@ def test_missing_collection_id_fails_only_face_features():
         assert isinstance(container.face_recognizer, UnconfiguredFaceRecognizer)
         catalog = seed_catalog(client)
         response = register_user(client, catalog, "alice")
-        collection = client.post("/api/rekognition/createCollection")
+        collection = client.post("/api/rekognition/createCollection", headers=admin_headers())
 
     assert response.status_code == 500
     assert response.json() == {

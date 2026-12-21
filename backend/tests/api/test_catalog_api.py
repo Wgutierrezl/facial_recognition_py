@@ -7,11 +7,13 @@ characterized at baseline e8581f5 and is preserved on purpose.
 
 import pytest
 
+from tests.api.helpers import admin_headers
+
 INTERNAL = {"detail": "Internal Server Error"}
 
 
 def test_create_and_get_role(client):
-    created = client.post("/api/roles/createRole", json={"name": "admin"})
+    created = client.post("/api/roles/createRole", json={"name": "admin"}, headers=admin_headers())
 
     assert created.status_code == 200
     assert created.json() == {"id": 1, "name": "admin"}
@@ -20,7 +22,9 @@ def test_create_and_get_role(client):
 
 
 def test_create_and_get_area(client):
-    created = client.post("/api/areas/createArea", json={"name": "Engineering"})
+    created = client.post(
+        "/api/areas/createArea", json={"name": "Engineering"}, headers=admin_headers()
+    )
 
     assert created.status_code == 200
     assert created.json() == {"id": 1, "name": "Engineering"}
@@ -31,7 +35,7 @@ def test_create_and_get_area(client):
 def test_create_and_get_place(client):
     payload = {"name": "HQ", "latitude": "6.25", "longitude": "-75.56", "radius_meters": 80}
 
-    created = client.post("/api/places/createPlace", json=payload)
+    created = client.post("/api/places/createPlace", json=payload, headers=admin_headers())
 
     assert created.status_code == 200
     assert created.json() == {"id": 1, **payload}
@@ -77,9 +81,9 @@ def test_get_all_roles_or_places_when_empty_surfaces_as_internal_error(client, p
     ],
 )
 def test_duplicate_name_surfaces_as_internal_error(client, path, payload):
-    assert client.post(path, json=payload).status_code == 200
+    assert client.post(path, json=payload, headers=admin_headers()).status_code == 200
 
-    response = client.post(path, json=payload)
+    response = client.post(path, json=payload, headers=admin_headers())
 
     assert response.status_code == 500
     assert response.json() == INTERNAL
@@ -89,4 +93,4 @@ def test_duplicate_name_surfaces_as_internal_error(client, path, payload):
     "path", ["/api/roles/createRole", "/api/areas/createArea", "/api/places/createPlace"]
 )
 def test_create_without_required_fields_is_unprocessable(client, path):
-    assert client.post(path, json={}).status_code == 422
+    assert client.post(path, json={}, headers=admin_headers()).status_code == 422

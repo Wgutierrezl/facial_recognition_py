@@ -6,9 +6,12 @@ same tests can characterize any implementation of the contract.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
+from jose import jwt
 
 PASSWORD = "s3cret-pass"
 
@@ -35,13 +38,35 @@ class RegisteredUser:
         return {"Authorization": f"Bearer {self.token}"}
 
 
+def token_for(role: str) -> str:
+    """A token signed with the test secret for a user that only exists in the claims."""
+    claims = {
+        "user_id": f"{role}-in-token",
+        "name": role,
+        "email": f"{role}@example.com",
+        "role": role,
+        "exp": datetime.now(UTC) + timedelta(minutes=5),
+    }
+    return jwt.encode(claims, os.environ["JWT_SECRET_KEY"], algorithm="HS256")
+
+
+def admin_headers() -> dict[str, str]:
+    return {"Authorization": f"Bearer {token_for('admin')}"}
+
+
 def seed_catalog(client: TestClient) -> Catalog:
-    admin = client.post("/api/roles/createRole", json={"name": "admin"}).json()
-    employee = client.post("/api/roles/createRole", json={"name": "employee"}).json()
-    area = client.post("/api/areas/createArea", json={"name": "Engineering"}).json()
+    headers = admin_headers()
+    admin = client.post("/api/roles/createRole", json={"name": "admin"}, headers=headers).json()
+    employee = client.post(
+        "/api/roles/createRole", json={"name": "employee"}, headers=headers
+    ).json()
+    area = client.post(
+        "/api/areas/createArea", json={"name": "Engineering"}, headers=headers
+    ).json()
     place = client.post(
         "/api/places/createPlace",
         json={"name": "HQ", "latitude": "6.25", "longitude": "-75.56", "radius_meters": 80},
+        headers=headers,
     ).json()
     return Catalog(admin["id"], employee["id"], area["id"], place["id"])
 

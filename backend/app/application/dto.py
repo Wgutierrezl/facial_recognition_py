@@ -44,3 +44,18 @@ class ReportRow:
     entry_time: time
     exit_time: time | None
     total_hours: float | None
+
+
+@dataclass(frozen=True)
+class BootstrapAdminCommand:
+    """First admin of a fresh installation, with the catalog entries it needs."""
+
+    name: str
+    email: str
+    password: str
+    image: bytes
+    area_name: str
+    place_name: str
+    latitude: str
+    longitude: str
+    radius_meters: int

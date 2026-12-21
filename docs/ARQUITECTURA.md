@@ -211,7 +211,9 @@ Known legacy bugs kept on purpose (see `tests/api/test_known_bugs.py`, marked `x
 1. Not-found and invalid-credential errors surface as HTTP 500 (or 400 for `getActualAttendance` and the report).
 2. Registration indexes the face before saving the user. If the insert fails (for example a duplicate `name`), the face stays in the gallery and blocks that face from registering again.
 3. Shifts crossing midnight cannot be closed (`registerExit` only looks at today's record) and `worked_hours` would be negative.
-4. `/api/roles`, `/api/areas`, `/api/places` create endpoints and `/api/rekognition/*` have no authentication.
+4. `registerUser` is public and trusts the `role_id` sent in the form, so anyone can register themselves as an admin.
+
+Fixed: the `/api/roles`, `/api/areas` and `/api/places` create endpoints and `/api/rekognition/*` now require the `admin` role (401 without a token, 403 for other roles). The first admin is created with `python -m app.bootstrap_admin` (see `backend/README.md`).
 
 ---
 

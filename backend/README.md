@@ -51,17 +51,17 @@ All endpoints use the `/api` prefix, except `/health`. Swagger UI: `http://local
 | `GET` | `/api/attendance/getAllAttendance` | JWT · admin | — | `AttendanceResponse[]` |
 | `GET` | `/api/attendance/getActualAttendance` | JWT | — | `AttendanceResponse` |
 | `POST` | `/api/attendance/createReportAttendance` | JWT · admin | JSON: `{ user_id?, place_id?, area_id?, start_date?, end_date? }` | `.xlsx` file |
-| `POST` | `/api/areas/createArea` | No | JSON: `{ name }` | `AreaResponse` |
+| `POST` | `/api/areas/createArea` | JWT · admin | JSON: `{ name }` | `AreaResponse` |
 | `GET` | `/api/areas/getAreaById/{area_id}` | No | — | `AreaResponse` |
 | `GET` | `/api/areas/getAllAreas` | No | — | `AreaResponse[]` |
-| `POST` | `/api/places/createPlace` | No | JSON: `{ name, latitude, longitude, radius_meters }` | `PlaceResponse` |
+| `POST` | `/api/places/createPlace` | JWT · admin | JSON: `{ name, latitude, longitude, radius_meters }` | `PlaceResponse` |
 | `GET` | `/api/places/getPlaceById/{place_id}` | No | — | `PlaceResponse` |
 | `GET` | `/api/places/getAllPlaces` | No | — | `PlaceResponse[]` |
-| `POST` | `/api/roles/createRole` | No | JSON: `{ name }` | `RoleResponse` |
+| `POST` | `/api/roles/createRole` | JWT · admin | JSON: `{ name }` | `RoleResponse` |
 | `GET` | `/api/roles/getRoleById/{role_id}` | No | — | `RoleResponse` |
 | `GET` | `/api/roles/getAllRoles` | No | — | `RoleResponse[]` |
-| `POST` | `/api/rekognition/createCollection` | No | — | `{ message, status }` |
-| `DELETE` | `/api/rekognition/deleteCollection` | No | — | `{ message, status }` |
+| `POST` | `/api/rekognition/createCollection` | JWT · admin | — | `{ message, status }` |
+| `DELETE` | `/api/rekognition/deleteCollection` | JWT · admin | — | `{ message, status }` |
 | `GET` | `/health` | No | — | `{ "status": "ok" }` |
 
 `SessionData` is `{ user_id, name, rol, token }`. Error envelopes are legacy and intentionally preserved (several "not found" cases return 500); `tests/api` documents every one of them.
@@ -135,6 +135,18 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 With Docker Compose: `docker compose up --build`. Tables are created on startup. The SQLite file lives in `backend/data/recognition.db` (mounted at `/app/data`).
+
+### First admin
+
+Creating roles, areas and places and managing the face collection require an admin token, so a fresh installation needs one admin created from the command line. It uses the same `.env` as the API, creates the `admin` and `employee` roles, an area and a place when they do not exist yet (matched by name), and registers the admin with a face photo:
+
+```bash
+cd backend
+python -m app.bootstrap_admin --name "Jane Admin" --email jane@example.com \
+    --photo jane.jpg --latitude 6.25 --longitude -75.56
+```
+
+The password comes from `BOOTSTRAP_ADMIN_PASSWORD` or is prompted for; it is never an argument, so it stays out of the shell history. Optional: `--area` (default `Administration`), `--place` (default `Main office`) and `--radius-meters` (default `100`). With Docker Compose, copy the photo into `backend/data/` (mounted at `/app/data`) and run `docker compose run --rm backend python -m app.bootstrap_admin --photo /app/data/jane.jpg ...`. Run `python -m app.bootstrap_admin --help` for every option.
 
 ---
 

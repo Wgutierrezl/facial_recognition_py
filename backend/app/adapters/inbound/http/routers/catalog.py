@@ -7,7 +7,7 @@ when empty.
 
 from fastapi import APIRouter, Depends
 
-from app.adapters.inbound.http.dependencies import use_case
+from app.adapters.inbound.http.dependencies import require_roles, use_case
 from app.adapters.inbound.http.errors import internal_error
 from app.adapters.inbound.http.schemas import (
     AreaCreated,
@@ -31,7 +31,9 @@ places_router = APIRouter(prefix="/places", tags=["Places"])
 # --- Roles -------------------------------------------------------------------
 
 
-@roles_router.post("/createRole", response_model=RoleResponse)
+@roles_router.post(
+    "/createRole", response_model=RoleResponse, dependencies=[Depends(require_roles("admin"))]
+)
 def create_role(data: RoleCreated, roles: RoleUseCases = Depends(provide_role_use_cases)):
     try:
         return roles.create(data.name)
@@ -61,7 +63,9 @@ def get_all_roles(roles: RoleUseCases = Depends(provide_role_use_cases)):
 # --- Areas -------------------------------------------------------------------
 
 
-@areas_router.post("/createArea", response_model=AreaResponse)
+@areas_router.post(
+    "/createArea", response_model=AreaResponse, dependencies=[Depends(require_roles("admin"))]
+)
 def create_area(data: AreaCreated, areas: AreaUseCases = Depends(provide_area_use_cases)):
     try:
         return areas.create(data.name)
@@ -88,7 +92,9 @@ def get_all_areas(areas: AreaUseCases = Depends(provide_area_use_cases)):
 # --- Places ------------------------------------------------------------------
 
 
-@places_router.post("/createPlace", response_model=PlaceResponse)
+@places_router.post(
+    "/createPlace", response_model=PlaceResponse, dependencies=[Depends(require_roles("admin"))]
+)
 def create_place(data: PlaceCreated, places: PlaceUseCases = Depends(provide_place_use_cases)):
     try:
         return places.create(
