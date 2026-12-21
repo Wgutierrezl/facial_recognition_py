@@ -1,7 +1,7 @@
 # REST API redesign
 
 Objective: resource-oriented URLs, fewer endpoints, a clean error contract and a descriptive Swagger, with the mobile app updated in the same change.
-Branch: `feat/rest-api-redesign` (stacked on `fix/admin-only-routes`, PR #3). Delivery: work-unit commits, ask-on-risk. Test runner: `cd backend && .venv/bin/pytest -q` and `.venv/bin/ruff check .`; frontend: `npx tsc --noEmit` (needs `npm install`).
+Branch: `feat/rest-api-redesign` (stacked on `fix/admin-only-routes`, PR #3). Delivery: feature-branch-chain (tracker `feat/rest-api-redesign`, draft, no merge). Test runner: `cd backend && .venv/bin/pytest -q` and `.venv/bin/ruff check .`; frontend: `npx tsc --noEmit` (needs `npm install`).
 
 ## Specs
 
@@ -44,12 +44,12 @@ Branch: `feat/rest-api-redesign` (stacked on `fix/admin-only-routes`, PR #3). De
 
 | ID | Specs | Route | Status | Evidence |
 |---|---|---|---|---|
-| T1 | S1, S2 | inline | done, uncommitted: 20 operations, OpenAPI dump and local server checked | 265 passed |
-| T2 | S3 | inline | done, uncommitted: global handler by error base class; known-bug xfail for not-found removed | 265 passed |
-| T3 | S4 | inline | done, uncommitted: `python -m app.reset_face_gallery --yes`; RED (module missing) then GREEN | 4 tests |
-| T4 | S5 | inline | done, uncommitted: summaries, descriptions, field examples, 401/403 plus per-error examples generated from domain errors | OpenAPI dump |
-| T5 | S6 | delegated (parallel unit, disjoint surface `frontend/`) + parent fix-ups (`rol`->`role`, `role_id` removed) | done, uncommitted; tsc not run (no node_modules) | grep: no old URLs |
-| T6 | S7 | inline | done, uncommitted | grep: no old routes in docs |
+| T1 | S1, S2 | inline | done: 20 operations, OpenAPI dump and local server checked | c77abba (PR 1) |
+| T2 | S3 | inline | done: global handler by error base class; known-bug xfail for not-found removed | c77abba (PR 1) |
+| T3 | S4 | inline | done: `python -m app.reset_face_gallery --yes`; RED (module missing) then GREEN | 49c567a (PR 2) |
+| T4 | S5 | inline | done: summaries, descriptions, field examples, 401/403 plus per-error examples generated from domain errors | c77abba (PR 1) |
+| T5 | S6 | delegated (parallel unit, disjoint surface `frontend/`) + parent fix-ups (`rol`->`role`, `role_id` removed) | done; tsc not run (no node_modules) | 3dc0c12 (PR 3) |
+| T6 | S7 | inline | done | c77abba (PR 1) + 49c567a (reset section, PR 2) |
 
 ## Log
 
@@ -58,3 +58,6 @@ Branch: `feat/rest-api-redesign` (stacked on `fix/admin-only-routes`, PR #3). De
 - L3: Review found 26 operations; the app calls 20 of them, all from `functions/{area,attendance,place,role,users}_functions.ts`. Frontend `node_modules` is not installed, so TypeScript cannot be checked until `npm install` runs.
 - L4 (2026-12-21): Decisions while implementing, inside S3 "lo mas limpio posible": success codes 201 for register, check-in and catalog creation; session field `rol` renamed to `role`; ignored `role_id` form field removed (app no longer sends it); misconfigured face provider returns 503 "Face recognition is not available" with the reason only in the server log and CLI output; login by unknown face is 401 "Face not recognized", check-in with unknown face is 400. Real server with Walter's local .env: /docs 200, login 200, users/me 200, attendance [] 200, report 404, me/current 404, bad password 401.
 - L5: Diff is ~2100 changed lines (backend ~1450, frontend ~210, docs ~70): over the 400-line slice budget, delivery strategy question pending before the first commit.
+- L6 (2026-12-21, user, verbatim): "en pr encadenados por favor" / "de feature branch chain".
+- L7: Independent verifier (item 2, guards rewired): no blockers, S1-S7 pass. Fixed advisories: OpenAPI no longer documents 404 area/place on register nor 422 on face login/check-in (never raised); `GET /api/users/{user_id}` description; app comment on empty filters; ARQUITECTURA no longer names the removed rekognition routes. Open advisories (pre-existing, out of scope): register with a missing area_id returns 500 and leaves a row that breaks `GET /api/users`; AWS search on a photo without a face returns 500; empty report 404 body is not readable by the app (arraybuffer).
+- L8: Slices: PR 1 `feat/rest-api-redesign-1-api` c77abba (982+/789-, size:exception: errors and routes share the same router files, about half is tests), PR 2 `-2-reset` 49c567a (160+/11-), PR 3 `-3-app` 3dc0c12 (101+/109-). Each slice: ruff clean; suite 261 passed (PR 1) and 265 passed (PR 2, PR 3 has no backend change). Push and PRs pending Walter's OK; PR #3 must merge before the tracker.
