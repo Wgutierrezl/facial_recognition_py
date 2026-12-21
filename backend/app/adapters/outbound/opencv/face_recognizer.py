@@ -9,14 +9,14 @@ cosine similarity, so no image leaves the server and no cloud account is needed.
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 from uuid import uuid4
 
 import numpy as np
 
-from app.domain.errors import NoFaceDetectedError
+from app.domain.errors import EnrollmentPhotosMismatchError, NoFaceDetectedError
 
 # Cosine similarity at or above this value means "same person" (SFace paper / opencv_zoo).
 DEFAULT_COSINE_THRESHOLD = 0.363
@@ -67,6 +67,10 @@ def _decode_image(image: bytes) -> np.ndarray | None:
     return cv2.imdecode(np.frombuffer(image, dtype=np.uint8), cv2.IMREAD_COLOR)
 
 
+def _cosine(a: np.ndarray, b: np.ndarray) -> float:
+    return float(a @ b / max(float(np.linalg.norm(a) * np.linalg.norm(b)), 1e-12))
+
+
 class OpenCvFaceRecognizer:
     """Face gallery backed by YuNet + SFace and an embedding store.
 
@@ -74,6 +78,8 @@ class OpenCvFaceRecognizer:
     start without them; only face features fail, with an explicit message.
     The cv2 objects are stateful (input size), so calls are serialized.
     """
+
+    supports_extra_images = True
 
     def __init__(
         self,
@@ -120,12 +126,27 @@ class OpenCvFaceRecognizer:
     def reset(self) -> bool:
         return self._store.clear() > 0
 
-    def index_face(self, image: bytes, external_id: str) -> str:
-        embedding = self._embed(image)
-        if embedding is None:
-            raise NoFaceDetectedError()
+    def index_face(
+        self, image: bytes, external_id: str, extra_images: Sequence[bytes] = ()
+    ) -> str:
+        """Store one row per face id holding every photo's embedding, concatenated.
+
+        Every extra photo must match the main one, so a single face id never
+        mixes two people. Nothing is stored when any photo is rejected.
+        """
+        embeddings = []
+        for candidate in (image, *extra_images):
+            embedding = self._embed(candidate)
+            if embedding is None:
+                raise NoFaceDetectedError()
+            embeddings.append(embedding)
+
+        main, *extras = embeddings
+        if any(_cosine(main, extra) < self._threshold for extra in extras):
+            raise EnrollmentPhotosMismatchError()
+
         face_id = str(uuid4())
-        self._store.add(face_id, external_id, embedding.tobytes())
+        self._store.add(face_id, external_id, np.concatenate(embeddings).tobytes())
         return face_id
 
     def search_face(self, image: bytes) -> str | None:
@@ -136,8 +157,15 @@ class OpenCvFaceRecognizer:
         if not gallery:
             return None
 
-        face_ids = [face_id for face_id, _ in gallery]
-        matrix = np.stack([np.frombuffer(raw, dtype=_EMBEDDING_DTYPE) for _, raw in gallery])
+        # A row holds one embedding per enrolled photo; expand it to one
+        # matrix row per photo, keeping the owning face id alongside.
+        face_ids: list[str] = []
+        vectors: list[np.ndarray] = []
+        for face_id, raw in gallery:
+            photos = np.frombuffer(raw, dtype=_EMBEDDING_DTYPE).reshape(-1, embedding.size)
+            face_ids.extend([face_id] * len(photos))
+            vectors.append(photos)
+        matrix = np.concatenate(vectors)
         norms = np.linalg.norm(matrix, axis=1) * np.linalg.norm(embedding)
         scores = (matrix @ embedding) / np.maximum(norms, 1e-12)
         best = int(np.argmax(scores))

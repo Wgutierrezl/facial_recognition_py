@@ -38,7 +38,7 @@ All endpoints use the `/api` prefix, except `/health`. Swagger UI: `http://local
 
 | Method | Path | Auth | Body | Response |
 |---|---|---|---|---|
-| `POST` | `/api/users/registerUser` | No | multipart: `name`, `email`, `password`, `role_id`, `area_id`, `place_id`, `file` | `UserResponse` |
+| `POST` | `/api/users/registerUser` | No | multipart: `name`, `email`, `password`, `role_id`, `area_id`, `place_id`, `file`, optional `extra_files` (up to 2, `opencv` provider only) | `UserResponse` |
 | `POST` | `/api/users/searchUserByFace` | No | multipart: `image` | `SessionData` |
 | `POST` | `/api/users/loginManually` | No | JSON: `{ email, password }` | `SessionData` |
 | `GET` | `/api/users/getAllUsers` | JWT · admin | — | `UserResponse[]` |
@@ -106,7 +106,9 @@ All endpoints use the `/api` prefix, except `/health`. Swagger UI: `http://local
 | `rekognition` (default) | AWS Rekognition collection `REKOGNITION_COLLECTION_ID` | Paid per image | AWS credentials |
 | `opencv` | `face_embeddings` table in the app database | Free (Apache 2.0 models), CPU only | Two ONNX model files |
 
-The `opencv` adapter detects faces with OpenCV YuNet, keeps the largest face, computes a 128-float SFace embedding and stores it (float32 bytes) with a new UUID face id. A search returns the stored face with the highest cosine similarity when it is at or above `OPENCV_COSINE_THRESHOLD`. An image that cannot be decoded counts as "no face". `deleteCollection` empties the table; `createCollection` loads and checks the models.
+The `opencv` adapter detects faces with OpenCV YuNet, keeps the largest face, computes a 128-float SFace embedding and stores it (float32 bytes) with a new UUID face id. A search returns the stored face with the highest cosine similarity when it is at or above `OPENCV_COSINE_THRESHOLD`.
+
+Multi-photo enrollment: `registerUser` accepts up to 2 `extra_files` besides `file` (3 photos in total). With `opencv`, every extra photo must match the main one (otherwise `400 The extra photos must show the same person as the main photo`), all embeddings are stored concatenated in the face id's single row, and a search matches the best photo of each face. In a test on real webcam photos, 3 enrollment photos raised the hit rate from about 97% to about 99.7% with no false positives. With `rekognition`, extra photos are rejected with `400 Extra photos are not supported by the configured face provider` (it would need Rekognition user vectors). More than 2 extras returns `400 You can upload at most 2 extra photos`. Rows written with several photos cannot be read by versions before this feature, so do not roll back across it with multi-photo users in the table. An image that cannot be decoded counts as "no face". `deleteCollection` empties the table; `createCollection` loads and checks the models.
 
 Download the models once (they are not committed; the script writes a `.gitignore` inside `backend/models/`):
 

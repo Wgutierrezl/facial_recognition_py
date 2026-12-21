@@ -15,6 +15,7 @@ class RegisterUserCommand:
     area_id: int
     place_id: int
     image: bytes
+    extra_images: tuple[bytes, ...] = ()
 
 
 @dataclass(frozen=True)

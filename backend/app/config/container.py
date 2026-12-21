@@ -53,6 +53,9 @@ class UnconfiguredFaceRecognizer:
     The API still starts; only face features fail, with an explicit message.
     """
 
+    # Let extra photos reach the first face call, which reports the real reason.
+    supports_extra_images = True
+
     def __init__(self, reason: str):
         self.reason = reason
 

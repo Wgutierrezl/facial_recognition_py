@@ -52,6 +52,19 @@ class MissingImageError(BusinessRuleViolationError):
     default_message = "you must to upload a image"
 
 
+class TooManyEnrollmentPhotosError(BusinessRuleViolationError):
+    def __init__(self, limit: int):
+        super().__init__(f"You can upload at most {limit} extra photos")
+
+
+class EnrollmentPhotosMismatchError(BusinessRuleViolationError):
+    default_message = "The extra photos must show the same person as the main photo"
+
+
+class MultiPhotoEnrollmentNotSupportedError(BusinessRuleViolationError):
+    default_message = "Extra photos are not supported by the configured face provider"
+
+
 # --- Lookups and other failures ---------------------------------------------
 
 

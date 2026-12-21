@@ -14,7 +14,11 @@ from app.adapters.outbound.security.jwt_tokens import JwtTokenService
 from app.adapters.outbound.system.clock import SystemClock
 from app.application.dto import ReportRow
 from app.domain.entities import Role, User
-from app.domain.errors import InvalidTokenError, NoFaceDetectedError
+from app.domain.errors import (
+    InvalidTokenError,
+    MultiPhotoEnrollmentNotSupportedError,
+    NoFaceDetectedError,
+)
 from tests.fakes import FixedClock
 
 
@@ -112,6 +116,18 @@ def test_rekognition_index_face_returns_face_id():
         "ExternalImageId": "ext",
         "DetectionAttributes": [],
     }
+
+
+def test_rekognition_rejects_extra_enrollment_images_without_calling_aws():
+    client = StubRekognitionClient(index_faces={"FaceRecords": [{"Face": {"FaceId": "f1"}}]})
+    adapter, _ = recognizer(client)
+
+    with pytest.raises(MultiPhotoEnrollmentNotSupportedError) as error:
+        adapter.index_face(b"img", "ext", extra_images=[b"extra"])
+
+    assert str(error.value) == "Extra photos are not supported by the configured face provider"
+    assert client.calls == []
+    assert adapter.supports_extra_images is False
 
 
 def test_rekognition_index_face_without_face_raises():

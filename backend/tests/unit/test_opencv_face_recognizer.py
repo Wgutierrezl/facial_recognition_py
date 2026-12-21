@@ -10,7 +10,7 @@ from app.adapters.outbound.opencv.face_recognizer import (
     DEFAULT_COSINE_THRESHOLD,
     OpenCvFaceRecognizer,
 )
-from app.domain.errors import NoFaceDetectedError
+from app.domain.errors import EnrollmentPhotosMismatchError, NoFaceDetectedError
 from tests.fakes import InMemoryFaceEmbeddingStore
 
 
@@ -235,3 +235,67 @@ def test_undecodable_image_counts_as_no_face(model_files, image):
     with pytest.raises(NoFaceDetectedError):
         adapter.index_face(image, external_id="ext")
     assert adapter.search_face(image) is None
+
+
+# --- Multi-photo enrollment -------------------------------------------------
+
+
+def enrollment_scenario(model_files):
+    """Keys 1-3: one person (main + 2 extras); 4: query close only to extra 3; 5: a stranger."""
+    faces = {key: [face_row(0, 0, 5, 5)] for key in (1, 2, 3, 4, 5)}
+    embeddings = {
+        (1, 5): [1.0, 0.0, 0.0],
+        (2, 5): [0.9, 0.3, 0.0],  # cosine ~0.95 with the main photo
+        (3, 5): [0.6, 0.8, 0.0],  # cosine 0.60 with the main photo
+        (4, 5): [0.0, 1.0, 0.0],  # cosine 0.0 with main, 0.32 with extra 2, 0.80 with extra 3
+        (5, 5): [0.0, 0.0, 1.0],  # orthogonal to everyone
+    }
+    return build(model_files, faces=faces, embeddings=embeddings, decoder=key_decoder)
+
+
+def test_index_face_with_extra_images_stores_every_embedding_under_one_face_id(model_files):
+    adapter, store, *_ = enrollment_scenario(model_files)
+
+    face_id = adapter.index_face(bytes([1]), "ext", extra_images=[bytes([2]), bytes([3])])
+
+    [(stored_id, external_id, embedding)] = store.rows
+    assert (stored_id, external_id) == (face_id, "ext")
+    vectors = np.frombuffer(embedding, dtype=np.float32).reshape(3, -1)
+    np.testing.assert_allclose(vectors, [[1.0, 0.0, 0.0], [0.9, 0.3, 0.0], [0.6, 0.8, 0.0]])
+
+
+def test_search_face_matches_the_best_photo_of_a_multi_photo_enrollment(model_files):
+    adapter, *_ = enrollment_scenario(model_files)
+    face_id = adapter.index_face(bytes([1]), "ext", extra_images=[bytes([2]), bytes([3])])
+
+    # Below the threshold against the main photo alone, above it against extra 3.
+    assert adapter.search_face(bytes([4])) == face_id
+    assert adapter.search_face(bytes([5])) is None
+
+
+def test_single_photo_rows_and_multi_photo_rows_are_searched_together(model_files):
+    adapter, *_ = enrollment_scenario(model_files)
+    multi = adapter.index_face(bytes([1]), "a", extra_images=[bytes([3])])
+    single = adapter.index_face(bytes([5]), "b")
+
+    assert adapter.search_face(bytes([4])) == multi
+    assert adapter.search_face(bytes([5])) == single
+
+
+def test_index_face_rejects_extra_image_of_another_person_and_stores_nothing(model_files):
+    adapter, store, *_ = enrollment_scenario(model_files)
+
+    with pytest.raises(EnrollmentPhotosMismatchError) as error:
+        adapter.index_face(bytes([1]), "ext", extra_images=[bytes([2]), bytes([5])])
+
+    assert str(error.value) == "The extra photos must show the same person as the main photo"
+    assert store.rows == []
+
+
+def test_index_face_rejects_extra_image_without_face_and_stores_nothing(model_files):
+    adapter, store, *_ = enrollment_scenario(model_files)
+
+    with pytest.raises(NoFaceDetectedError):
+        adapter.index_face(bytes([1]), "ext", extra_images=[bytes([9])])
+
+    assert store.rows == []
