@@ -1,11 +1,14 @@
-"""Pure business rules for attendance."""
+"""Pure business rules."""
 
 from __future__ import annotations
 
 from datetime import date, datetime, time
 
 from app.domain.entities import Attendance
-from app.domain.errors import EntranceAlreadyRegisteredError
+from app.domain.errors import EntranceAlreadyRegisteredError, TooManyEnrollmentPhotosError
+
+# Extra photos a user may enroll besides the main one (3 photos in total).
+MAX_EXTRA_ENROLLMENT_PHOTOS = 2
 
 
 def worked_hours(entry_time: time, exit_time: time) -> float:
@@ -23,3 +26,9 @@ def ensure_no_entrance_today(existing: Attendance | None) -> None:
     """A user may register only one entrance per work day."""
     if existing is not None and existing.entry_time:
         raise EntranceAlreadyRegisteredError(existing.entry_time)
+
+
+def ensure_enrollment_photo_limit(extra_photo_count: int) -> None:
+    """A user enrolls with one main photo plus at most MAX_EXTRA_ENROLLMENT_PHOTOS extras."""
+    if extra_photo_count > MAX_EXTRA_ENROLLMENT_PHOTOS:
+        raise TooManyEnrollmentPhotosError(MAX_EXTRA_ENROLLMENT_PHOTOS)

@@ -70,6 +70,60 @@ def test_register_user_without_file_is_unprocessable(client, catalog):
     assert response.status_code == 422
 
 
+def test_register_user_with_extra_photos_logs_in_with_any_of_them(client, catalog):
+    response = register_user(
+        client, catalog, "alice", extra_images=(b"alice-left", b"alice-right")
+    )
+    assert response.status_code == 200, response.text
+
+    login_response = client.post(
+        "/api/users/searchUserByFace", files=image_file(b"alice-right")
+    )
+
+    assert login_response.status_code == 200
+    assert login_response.json()["user_id"] == response.json()["user_id"]
+
+
+def test_register_user_ignores_empty_extra_photo_parts(client, catalog, faces):
+    response = client.post(
+        "/api/users/registerUser",
+        data={
+            "name": "alice",
+            "email": "alice@example.com",
+            "password": "pw",
+            "role_id": str(catalog.employee_role_id),
+            "area_id": str(catalog.area_id),
+            "place_id": str(catalog.place_id),
+        },
+        files=[
+            ("file", ("face.jpg", b"alice-face", "image/jpeg")),
+            ("extra_files", ("", b"", "application/octet-stream")),
+            ("extra_files", ("empty.jpg", b"", "image/jpeg")),
+        ],
+    )
+
+    assert response.status_code == 200, response.text
+    assert faces.indexed_extra_images == []
+
+
+def test_register_user_with_more_than_two_extra_photos_is_rejected(client, catalog):
+    response = register_user(
+        client, catalog, "alice", extra_images=(b"a-1", b"a-2", b"a-3")
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "You can upload at most 2 extra photos"}
+
+
+def test_register_user_with_extra_photo_of_another_person_is_rejected(client, catalog):
+    response = register_user(client, catalog, "alice", extra_images=(b"stranger-face",))
+
+    assert response.status_code == 400
+    assert response.json() == {
+        "detail": "The extra photos must show the same person as the main photo"
+    }
+
+
 def test_login_manually_returns_session_with_signed_token(client, catalog):
     user = register_user(client, catalog, "alice").json()
 

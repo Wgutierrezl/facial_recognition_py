@@ -11,8 +11,10 @@ from app.domain.errors import (
     EmailAlreadyRegisteredError,
     FaceAlreadyRegisteredError,
     InvalidCredentialsError,
+    MultiPhotoEnrollmentNotSupportedError,
     UserNotFoundError,
 )
+from app.domain.rules import ensure_enrollment_photo_limit
 
 
 def _session_for(user: User, tokens: TokenService) -> SessionInfo:
@@ -34,11 +36,17 @@ class RegisterUser:
         if self._users.get_by_email(command.email):
             raise EmailAlreadyRegisteredError()
 
-        if self._faces.search_face(command.image):
+        ensure_enrollment_photo_limit(len(command.extra_images))
+        if command.extra_images and not self._faces.supports_extra_images:
+            raise MultiPhotoEnrollmentNotSupportedError()
+
+        if any(self._faces.search_face(image) for image in (command.image, *command.extra_images)):
             raise FaceAlreadyRegisteredError()
 
         self._faces.ensure_ready()
-        face_id = self._faces.index_face(command.image, external_id=str(uuid4()))
+        face_id = self._faces.index_face(
+            command.image, external_id=str(uuid4()), extra_images=command.extra_images
+        )
 
         return self._users.add(
             User(

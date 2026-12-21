@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import itertools
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from io import BytesIO
 
 from app.application.dto import AttendanceFilter, ReportRow
 from app.domain.entities import Area, Attendance, Place, Role, User
-from app.domain.errors import DuplicateNameError, NoFaceDetectedError
+from app.domain.errors import (
+    DuplicateNameError,
+    EnrollmentPhotosMismatchError,
+    NoFaceDetectedError,
+)
 
 
 class _InMemoryCatalog:
@@ -144,13 +149,20 @@ class InMemoryAttendanceRepository:
 
 
 class FakeFaceRecognizer:
-    """Maps image bytes to face ids. Images starting with b"no-face" contain no face."""
+    """Maps image bytes to face ids.
+
+    Images starting with b"no-face" contain no face; extra enrollment images
+    starting with b"stranger" show a different person than the main image.
+    """
 
     def __init__(self):
         self.faces: dict[bytes, str] = {}
         self.collection = False
         self._ids = itertools.count(1)
         self.indexed_external_ids: list[str] = []
+        self.indexed_extra_images: list[tuple[bytes, ...]] = []
+        self.supports_extra_images = True
+        self.searches: list[bytes] = []
 
     def ensure_ready(self) -> None:
         self.collection = True
@@ -163,15 +175,23 @@ class FakeFaceRecognizer:
     def collection_exists(self) -> bool:
         return self.collection
 
-    def index_face(self, image: bytes, external_id: str) -> str:
-        if image.startswith(b"no-face"):
+    def index_face(
+        self, image: bytes, external_id: str, extra_images: Sequence[bytes] = ()
+    ) -> str:
+        if any(img.startswith(b"no-face") for img in (image, *extra_images)):
             raise NoFaceDetectedError()
+        if any(img.startswith(b"stranger") for img in extra_images):
+            raise EnrollmentPhotosMismatchError()
         face_id = f"face-{next(self._ids)}"
-        self.faces[image] = face_id
+        for img in (image, *extra_images):
+            self.faces[img] = face_id
         self.indexed_external_ids.append(external_id)
+        if extra_images:
+            self.indexed_extra_images.append(tuple(extra_images))
         return face_id
 
     def search_face(self, image: bytes) -> str | None:
+        self.searches.append(image)
         return self.faces.get(image)
 
 

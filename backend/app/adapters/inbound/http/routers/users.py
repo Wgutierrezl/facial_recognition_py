@@ -34,6 +34,12 @@ def _session_data(session: SessionInfo) -> SessionData:
     )
 
 
+def _uploaded_bytes(parts: list[UploadFile | str] | None) -> tuple[bytes, ...]:
+    """Contents of the non-empty uploaded files, skipping empty form parts."""
+    contents = (part.file.read() for part in parts or () if not isinstance(part, str))
+    return tuple(content for content in contents if content)
+
+
 @router.post("/registerUser", response_model=UserResponse)
 def register_user(
     name: str = Form(...),
@@ -43,6 +49,11 @@ def register_user(
     area_id: int = Form(...),
     place_id: int = Form(...),
     file: UploadFile = File(...),
+    # Browsers send an unused file input as an empty part (a str here): ignore it.
+    extra_files: list[UploadFile | str] | None = File(
+        None,
+        description="Up to 2 more photos of the same person, to improve recognition.",
+    ),
     register: RegisterUser = Depends(provide_register_user),
 ):
     try:
@@ -55,6 +66,7 @@ def register_user(
                 area_id=area_id,
                 place_id=place_id,
                 image=file.file.read(),
+                extra_images=_uploaded_bytes(extra_files),
             )
         )
     except BusinessRuleViolationError as error:

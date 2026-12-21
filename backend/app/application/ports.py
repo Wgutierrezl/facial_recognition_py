@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date, datetime
 from typing import BinaryIO, Protocol
 
@@ -58,16 +59,28 @@ class FaceRecognizer(Protocol):
     threshold) are adapter configuration and never reach the use cases.
     """
 
+    # Whether index_face can enroll extra photos under one face id. Checked
+    # before any other face call, so an unsupported request reaches no provider.
+    supports_extra_images: bool
+
     def ensure_ready(self) -> None:
         """Prepare the gallery (create collection / load models). Idempotent."""
 
     def reset(self) -> bool:
         """Delete every stored face. Returns False when there was nothing to delete."""
 
-    def index_face(self, image: bytes, external_id: str) -> str:
+    def index_face(
+        self, image: bytes, external_id: str, extra_images: Sequence[bytes] = ()
+    ) -> str:
         """Store the face in the gallery and return its face id.
 
-        Raises NoFaceDetectedError when the image has no face.
+        ``extra_images`` are more photos of the same person, enrolled under the
+        same face id so a later search can match any of them.
+
+        Raises NoFaceDetectedError when any image has no face,
+        EnrollmentPhotosMismatchError when an extra image shows another person,
+        and MultiPhotoEnrollmentNotSupportedError when the provider cannot
+        enroll extra images. Nothing is stored when it raises.
         """
 
     def search_face(self, image: bytes) -> str | None:

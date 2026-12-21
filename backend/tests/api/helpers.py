@@ -53,6 +53,7 @@ def register_user(
     *,
     admin: bool = False,
     image: bytes | None = None,
+    extra_images: tuple[bytes, ...] = (),
 ):
     image = image if image is not None else f"{name}-face".encode()
     role_id = catalog.admin_role_id if admin else catalog.employee_role_id
@@ -66,7 +67,11 @@ def register_user(
             "area_id": str(catalog.area_id),
             "place_id": str(catalog.place_id),
         },
-        files={"file": ("face.jpg", image, "image/jpeg")},
+        files=[
+            ("file", ("face.jpg", image, "image/jpeg")),
+            *(("extra_files", (f"extra-{i}.jpg", extra, "image/jpeg"))
+              for i, extra in enumerate(extra_images)),
+        ],
     )
 
 

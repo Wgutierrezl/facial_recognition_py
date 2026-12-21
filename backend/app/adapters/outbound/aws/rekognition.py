@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from app.domain.errors import NoFaceDetectedError
+from app.domain.errors import MultiPhotoEnrollmentNotSupportedError, NoFaceDetectedError
 
 _AWS_ERRORS = (BotoCoreError, ClientError)
 
@@ -24,6 +24,10 @@ class RekognitionFaceRecognizer:
     The boto3 client is created on first use so the application can start
     (and be tested) without AWS credentials.
     """
+
+    # Each IndexFaces call creates its own FaceId while a user keeps one, so
+    # extra photos would need Rekognition user vectors (not implemented).
+    supports_extra_images = False
 
     def __init__(
         self,
@@ -64,7 +68,11 @@ class RekognitionFaceRecognizer:
         except _AWS_ERRORS as error:
             raise RuntimeError(f"Error eliminando colección: {error}") from error
 
-    def index_face(self, image: bytes, external_id: str) -> str:
+    def index_face(
+        self, image: bytes, external_id: str, extra_images: Sequence[bytes] = ()
+    ) -> str:
+        if extra_images:
+            raise MultiPhotoEnrollmentNotSupportedError()
         try:
             response = self.client.index_faces(
                 CollectionId=self._collection_id,

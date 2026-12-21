@@ -9,9 +9,12 @@ from app.application.use_cases.users import (
 )
 from app.domain.errors import (
     EmailAlreadyRegisteredError,
+    EnrollmentPhotosMismatchError,
     FaceAlreadyRegisteredError,
     InvalidCredentialsError,
+    MultiPhotoEnrollmentNotSupportedError,
     NoFaceDetectedError,
+    TooManyEnrollmentPhotosError,
     UserNotFoundError,
 )
 from tests.fakes import (
@@ -40,7 +43,7 @@ def register(users, faces):
     return RegisterUser(users, faces, FakePasswordHasher())
 
 
-def command(name="alice", image=b"alice-face", email=None):
+def command(name="alice", image=b"alice-face", email=None, extra_images=()):
     return RegisterUserCommand(
         name=name,
         email=email or f"{name}@example.com",
@@ -49,6 +52,7 @@ def command(name="alice", image=b"alice-face", email=None):
         area_id=1,
         place_id=1,
         image=image,
+        extra_images=extra_images,
     )
 
 
@@ -91,6 +95,56 @@ def test_register_user_without_face_creates_nothing(register, users):
         register.execute(command(image=b"no-face"))
 
     assert str(error.value) == "No se detectó ningún rostro en la imagen"
+    assert users.list() == []
+
+
+def test_register_user_enrolls_extra_photos_under_the_same_face(register, faces):
+    user = register.execute(
+        command(extra_images=(b"alice-face-left", b"alice-face-right"))
+    )
+
+    assert faces.indexed_extra_images == [(b"alice-face-left", b"alice-face-right")]
+    assert faces.search_face(b"alice-face-left") == user.face_id
+    assert faces.search_face(b"alice-face-right") == user.face_id
+
+
+def test_register_user_with_more_than_two_extra_photos_creates_nothing(register, users, faces):
+    with pytest.raises(TooManyEnrollmentPhotosError) as error:
+        register.execute(command(extra_images=(b"a-1", b"a-2", b"a-3")))
+
+    assert str(error.value) == "You can upload at most 2 extra photos"
+    assert faces.faces == {}
+    assert users.list() == []
+
+
+def test_register_user_with_an_extra_photo_of_a_known_face_is_rejected(register, users):
+    register.execute(command())
+
+    with pytest.raises(FaceAlreadyRegisteredError):
+        register.execute(command(name="bob", image=b"bob-face", extra_images=(b"alice-face",)))
+
+    assert users.get_by_email("bob@example.com") is None
+
+
+def test_register_user_with_an_extra_photo_of_another_person_creates_nothing(register, users):
+    with pytest.raises(EnrollmentPhotosMismatchError):
+        register.execute(command(extra_images=(b"stranger-face",)))
+
+    assert users.list() == []
+
+
+def test_register_user_with_extra_photos_on_a_single_photo_provider_touches_no_face(
+    register, users, faces
+):
+    faces.supports_extra_images = False
+
+    with pytest.raises(MultiPhotoEnrollmentNotSupportedError) as error:
+        register.execute(command(extra_images=(b"alice-face-left",)))
+
+    assert str(error.value) == "Extra photos are not supported by the configured face provider"
+    assert faces.searches == []
+    assert faces.faces == {}
+    assert not faces.collection_exists()
     assert users.list() == []
 
 
