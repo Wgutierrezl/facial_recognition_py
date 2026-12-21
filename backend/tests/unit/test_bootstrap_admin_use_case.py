@@ -15,7 +15,7 @@ def users():
 
 @pytest.fixture
 def bootstrap(users):
-    register = RegisterUser(users, FakeFaceRecognizer(), FakePasswordHasher())
+    register = RegisterUser(users, users.roles, FakeFaceRecognizer(), FakePasswordHasher())
     return BootstrapAdmin(users.roles, users.areas, users.places, register)
 
 

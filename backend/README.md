@@ -38,7 +38,7 @@ All endpoints use the `/api` prefix, except `/health`. Swagger UI: `http://local
 
 | Method | Path | Auth | Body | Response |
 |---|---|---|---|---|
-| `POST` | `/api/users/registerUser` | No | multipart: `name`, `email`, `password`, `role_id`, `area_id`, `place_id`, `file`, optional `extra_files` (up to 2, `opencv` provider only) | `UserResponse` |
+| `POST` | `/api/users/registerUser` | No | multipart: `name`, `email`, `password`, `area_id`, `place_id`, `file` (`role_id` is accepted but ignored: new users are always `employee`), optional `extra_files` (up to 2, `opencv` provider only) | `UserResponse` |
 | `POST` | `/api/users/searchUserByFace` | No | multipart: `image` | `SessionData` |
 | `POST` | `/api/users/loginManually` | No | JSON: `{ email, password }` | `SessionData` |
 | `GET` | `/api/users/getAllUsers` | JWT · admin | — | `UserResponse[]` |

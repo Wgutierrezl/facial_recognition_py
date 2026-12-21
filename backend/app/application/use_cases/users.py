@@ -5,13 +5,20 @@ from __future__ import annotations
 from uuid import uuid4
 
 from app.application.dto import RegisterUserCommand, SessionInfo
-from app.application.ports import FaceRecognizer, PasswordHasher, TokenService, UserRepository
+from app.application.ports import (
+    FaceRecognizer,
+    PasswordHasher,
+    RoleRepository,
+    TokenService,
+    UserRepository,
+)
 from app.domain.entities import User
 from app.domain.errors import (
     EmailAlreadyRegisteredError,
     FaceAlreadyRegisteredError,
     InvalidCredentialsError,
     MultiPhotoEnrollmentNotSupportedError,
+    RoleNotFoundError,
     UserNotFoundError,
 )
 from app.domain.rules import ensure_enrollment_photo_limit
@@ -27,14 +34,25 @@ def _session_for(user: User, tokens: TokenService) -> SessionInfo:
 
 
 class RegisterUser:
-    def __init__(self, users: UserRepository, faces: FaceRecognizer, hasher: PasswordHasher):
+    def __init__(
+        self,
+        users: UserRepository,
+        roles: RoleRepository,
+        faces: FaceRecognizer,
+        hasher: PasswordHasher,
+    ):
         self._users = users
+        self._roles = roles
         self._faces = faces
         self._hasher = hasher
 
     def execute(self, command: RegisterUserCommand) -> User:
         if self._users.get_by_email(command.email):
             raise EmailAlreadyRegisteredError()
+
+        role = next((role for role in self._roles.list() if role.name == command.role_name), None)
+        if role is None:
+            raise RoleNotFoundError()
 
         ensure_enrollment_photo_limit(len(command.extra_images))
         if command.extra_images and not self._faces.supports_extra_images:
@@ -54,7 +72,7 @@ class RegisterUser:
                 name=command.name,
                 email=command.email,
                 password_hash=self._hasher.hash(command.password),
-                role_id=command.role_id,
+                role_id=role.id,
                 area_id=command.area_id,
                 place_id=command.place_id,
                 face_id=face_id,

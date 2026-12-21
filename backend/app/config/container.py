@@ -153,7 +153,10 @@ class Container:
 
     def register_user(self, session: Session) -> RegisterUser:
         return RegisterUser(
-            SqlAlchemyUserRepository(session), self.face_recognizer, self.password_hasher
+            SqlAlchemyUserRepository(session),
+            SqlAlchemyRoleRepository(session),
+            self.face_recognizer,
+            self.password_hasher,
         )
 
     def bootstrap_admin(self, session: Session) -> BootstrapAdmin:

@@ -34,6 +34,37 @@ def test_register_user_returns_profile_with_nested_catalog(client, catalog):
     assert body["user_id"]
 
 
+def test_register_user_always_creates_an_employee_even_if_admin_is_requested(
+    client, catalog
+):
+    response = register_user(client, catalog, "mallory", role_id=catalog.admin_role_id)
+
+    assert response.status_code == 200
+    assert response.json()["role"] == {"id": catalog.employee_role_id, "name": "employee"}
+    token = login(client, "mallory@example.com").json()["token"]
+    forbidden = client.get(
+        "/api/users/getAllUsers", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert forbidden.status_code == 403
+
+
+def test_register_user_without_role_id_creates_an_employee(client, catalog):
+    response = client.post(
+        "/api/users/registerUser",
+        data={
+            "name": "alice",
+            "email": "alice@example.com",
+            "password": PASSWORD,
+            "area_id": str(catalog.area_id),
+            "place_id": str(catalog.place_id),
+        },
+        files=image_file(b"alice-face", field="file"),
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["role"]["name"] == "employee"
+
+
 def test_register_user_with_taken_email_is_rejected(client, catalog):
     register_user(client, catalog, "alice")
 

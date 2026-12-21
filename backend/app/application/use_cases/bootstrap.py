@@ -11,9 +11,7 @@ from app.application.dto import BootstrapAdminCommand, RegisterUserCommand
 from app.application.ports import AreaRepository, PlaceRepository, RoleRepository
 from app.application.use_cases.users import RegisterUser
 from app.domain.entities import Area, Place, Role, User
-
-ADMIN_ROLE = "admin"
-EMPLOYEE_ROLE = "employee"
+from app.domain.rules import ADMIN_ROLE, EMPLOYEE_ROLE
 
 
 class BootstrapAdmin:
@@ -31,7 +29,7 @@ class BootstrapAdmin:
 
     def execute(self, command: BootstrapAdminCommand) -> User:
         """Reuse catalog entries that already exist (by name) and register the admin."""
-        admin_role = self._role(ADMIN_ROLE)
+        self._role(ADMIN_ROLE)
         self._role(EMPLOYEE_ROLE)
         area = self._area(command.area_name)
         place = self._place(command)
@@ -40,10 +38,10 @@ class BootstrapAdmin:
                 name=command.name,
                 email=command.email,
                 password=command.password,
-                role_id=admin_role.id,
                 area_id=area.id,
                 place_id=place.id,
                 image=command.image,
+                role_name=ADMIN_ROLE,
             )
         )
 

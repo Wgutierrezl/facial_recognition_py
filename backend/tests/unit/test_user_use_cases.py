@@ -7,6 +7,7 @@ from app.application.use_cases.users import (
     RegisterUser,
     UserQueries,
 )
+from app.domain.entities import Role
 from app.domain.errors import (
     EmailAlreadyRegisteredError,
     EnrollmentPhotosMismatchError,
@@ -14,6 +15,7 @@ from app.domain.errors import (
     InvalidCredentialsError,
     MultiPhotoEnrollmentNotSupportedError,
     NoFaceDetectedError,
+    RoleNotFoundError,
     TooManyEnrollmentPhotosError,
     UserNotFoundError,
 )
@@ -40,19 +42,19 @@ def faces():
 
 @pytest.fixture
 def register(users, faces):
-    return RegisterUser(users, faces, FakePasswordHasher())
+    return RegisterUser(users, users.roles, faces, FakePasswordHasher())
 
 
-def command(name="alice", image=b"alice-face", email=None, extra_images=()):
+def command(name="alice", image=b"alice-face", email=None, extra_images=(), role_name=None):
     return RegisterUserCommand(
         name=name,
         email=email or f"{name}@example.com",
         password="pw",
-        role_id=1,
         area_id=1,
         place_id=1,
         image=image,
         extra_images=extra_images,
+        **({"role_name": role_name} if role_name else {}),
     )
 
 
@@ -68,6 +70,27 @@ def test_register_user_indexes_face_and_hashes_password(register, users, faces):
     assert stored.area.name == "Engineering"
     assert stored.place.name == "HQ"
     assert faces.indexed_external_ids[0] != user.user_id  # opaque external id
+
+
+def test_register_user_grants_the_role_named_in_the_command(register, users):
+    users.roles.add(Role(id=None, name="admin"))
+
+    employee = register.execute(command())
+    admin = register.execute(command(name="root", image=b"root-face", role_name="admin"))
+
+    assert users.get_by_id(employee.user_id).role.name == "employee"
+    assert users.get_by_id(admin.user_id).role.name == "admin"
+
+
+def test_register_user_without_the_role_in_the_catalog_touches_no_face(faces):
+    users = InMemoryUserRepository()
+    register = RegisterUser(users, users.roles, faces, FakePasswordHasher())
+
+    with pytest.raises(RoleNotFoundError):
+        register.execute(command())
+
+    assert faces.searches == []
+    assert users.list() == []
 
 
 def test_register_user_with_taken_email_does_not_touch_faces(register, faces):
