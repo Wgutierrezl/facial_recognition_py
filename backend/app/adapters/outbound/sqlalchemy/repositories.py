@@ -5,6 +5,7 @@ Each write commits immediately, as the legacy repositories did.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
 
 from sqlalchemy.exc import IntegrityError
@@ -14,6 +15,7 @@ from app.adapters.outbound.sqlalchemy import mappers
 from app.adapters.outbound.sqlalchemy.models import (
     AreaModel,
     AttendanceModel,
+    FaceEmbeddingModel,
     PlaceModel,
     RoleModel,
     UserModel,
@@ -185,3 +187,32 @@ class SqlAlchemyAttendanceRepository(_SqlAlchemyRepository):
         if criteria.end_date:
             query = query.filter(AttendanceModel.work_date <= criteria.end_date)
         return [mappers.attendance_to_domain(r) for r in query.all()]
+
+
+class SqlAlchemyFaceEmbeddingStore:
+    """Embedding store for the OpenCV face recognizer.
+
+    The recognizer lives for the whole process, so the store opens one short
+    session per call instead of sharing a request session.
+    """
+
+    def __init__(self, session_factory: Callable[[], Session]):
+        self._session_factory = session_factory
+
+    def add(self, face_id: str, external_id: str, embedding: bytes) -> None:
+        with self._session_factory() as session:
+            session.add(
+                FaceEmbeddingModel(face_id=face_id, external_id=external_id, embedding=embedding)
+            )
+            session.commit()
+
+    def all(self) -> list[tuple[str, bytes]]:
+        with self._session_factory() as session:
+            rows = session.query(FaceEmbeddingModel.face_id, FaceEmbeddingModel.embedding).all()
+            return [(face_id, bytes(embedding)) for face_id, embedding in rows]
+
+    def clear(self) -> int:
+        with self._session_factory() as session:
+            deleted = session.query(FaceEmbeddingModel).delete()
+            session.commit()
+            return deleted

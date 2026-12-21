@@ -11,9 +11,9 @@ Objective: refactor the FastAPI backend to hexagonal architecture with tests and
 - S7. Docs: update `docs/ARCHITECTURE.md` (or `docs/ARQUITECTURA.md`) and `backend/README.md` with the new layout, how to run tests, env vars.
 
 ## Tasks
-- T1 · S1-S5, S7 · delegated writer (context backstop) · backend hexagonal refactor + tests · done 33d0cb0 (143 passed, 2 xfailed, ruff clean; `backend/.env.example` blocked by auto-mode deny rule, Walter creates it) · independent verifier pending (Risk items 2, 3, 5)
+- T1 · S1-S5, S7 · delegated writer (context backstop) · backend hexagonal refactor + tests · done 33d0cb0 (143 passed, 2 xfailed, ruff clean; `backend/.env.example` blocked by auto-mode deny rule, Walter creates it) · independent verifier PASS (73 differential HTTP scenarios identical to baseline, OpenAPI identical; advisories: compose bind-mount of recognition.db, SSL CA skipped if missing)
 - T1b · S5 (OpenCV adapter) · after T1, depends on its port · OpenCV YuNet + SFace adapter, embedding store, provider switch · pending
-- T2 · S6 · inline after T1/T1b · GitHub Actions CI · pending
+- T2 · S6 · inline · GitHub Actions CI · done 6f2fdb3 (YAML parsed; docker build not run locally, runs in CI)
 - T3 · frontend refactor + redesign (feature folders, TanStack Query, typed API client, env URL, Jest + RNTL, new UI) · after backend refactor
 
 ## Log

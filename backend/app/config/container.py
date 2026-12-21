@@ -7,18 +7,22 @@ patching modules.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.adapters.outbound.aws.rekognition import RekognitionFaceRecognizer
 from app.adapters.outbound.excel.attendance_report import ExcelReportExporter
+from app.adapters.outbound.opencv.face_recognizer import OpenCvFaceRecognizer
 from app.adapters.outbound.security.argon2_hasher import Argon2PasswordHasher
 from app.adapters.outbound.security.jwt_tokens import JwtTokenService
 from app.adapters.outbound.sqlalchemy.models import Base
 from app.adapters.outbound.sqlalchemy.repositories import (
     SqlAlchemyAreaRepository,
     SqlAlchemyAttendanceRepository,
+    SqlAlchemyFaceEmbeddingStore,
     SqlAlchemyPlaceRepository,
     SqlAlchemyRoleRepository,
     SqlAlchemyUserRepository,
@@ -71,10 +75,19 @@ def build_engine(settings: Settings) -> Engine:
     )
 
 
-def build_face_recognizer(settings: Settings) -> FaceRecognizer:
+def build_face_recognizer(
+    settings: Settings, session_factory: Callable[[], Session] | None = None
+) -> FaceRecognizer:
     if settings.face_provider == "opencv":
-        # Local OpenCV YuNet + SFace adapter: planned (task T1b).
-        return UnconfiguredFaceRecognizer("FACE_PROVIDER=opencv is not available yet")
+        # Embeddings live in the application database (face_embeddings table).
+        if session_factory is None:
+            session_factory = sessionmaker(bind=build_engine(settings))
+        return OpenCvFaceRecognizer(
+            SqlAlchemyFaceEmbeddingStore(session_factory),
+            detector_model_path=settings.opencv_detector_model_path,
+            recognizer_model_path=settings.opencv_recognizer_model_path,
+            cosine_threshold=settings.opencv_cosine_threshold,
+        )
     if not settings.rekognition_collection_id:
         return UnconfiguredFaceRecognizer(
             "REKOGNITION_COLLECTION_ID environment variable is not set"
@@ -101,7 +114,9 @@ class Container:
         self.settings = settings
         self.engine = engine or build_engine(settings)
         self.session_factory = sessionmaker(bind=self.engine, autocommit=False, autoflush=False)
-        self.face_recognizer = face_recognizer or build_face_recognizer(settings)
+        self.face_recognizer = face_recognizer or build_face_recognizer(
+            settings, self.session_factory
+        )
         self.clock = clock or SystemClock()
         self.password_hasher = password_hasher or Argon2PasswordHasher()
         self.token_service = token_service or JwtTokenService(

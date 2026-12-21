@@ -18,6 +18,7 @@ app/
 │   └── outbound/
 │       ├── sqlalchemy/     # ORM models (legacy schema), mappers, repositories
 │       ├── aws/            # AWS Rekognition FaceRecognizer
+│       ├── opencv/         # Local OpenCV YuNet + SFace FaceRecognizer (free, no cloud)
 │       ├── excel/          # openpyxl attendance report
 │       ├── security/       # JWT (python-jose), Argon2 (passlib)
 │       └── system/         # System clock
@@ -82,14 +83,42 @@ All endpoints use the `/api` prefix, except `/health`. Swagger UI: `http://local
 | `DATABASE_PASSWORD` | In production | — | MySQL password (URL-escaped automatically). |
 | `DATABASE_NAME` | No | `rekognition` | MySQL database. |
 | `DATABASE_SSL_CA` | No | `certs/global-bundle.pem` | CA bundle for TLS, used when the file exists. |
-| `FACE_PROVIDER` | No | `rekognition` | `rekognition` or `opencv` (the local OpenCV adapter is planned). |
+| `FACE_PROVIDER` | No | `rekognition` | `rekognition` (AWS) or `opencv` (local, free). See [Face providers](#face-providers). |
 | `REKOGNITION_COLLECTION_ID` | For face features | — | Rekognition collection. Without it the API starts but face endpoints fail. |
 | `REKOGNITION_FACE_MATCH_THRESHOLD` | No | `80` | Minimum similarity for a match. |
 | `REKOGNITION_REGION` / `AWS_REGION` / `AWS_DEFAULT_REGION` | No | boto3 default chain | First one set wins. |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Outside AWS | — | Not needed with an IAM role. |
+| `OPENCV_DETECTOR_MODEL_PATH` | No | `backend/models/face_detection_yunet_2023mar.onnx` | YuNet face detector model (`FACE_PROVIDER=opencv`). |
+| `OPENCV_RECOGNIZER_MODEL_PATH` | No | `backend/models/face_recognition_sface_2021dec.onnx` | SFace face embedding model (`FACE_PROVIDER=opencv`). |
+| `OPENCV_COSINE_THRESHOLD` | No | `0.363` | Minimum cosine similarity for a match (SFace recommended value). Higher is stricter. |
 | `CORS_ORIGINS` | No | `*` in development, none elsewhere | Comma-separated list of allowed origins. |
 
 `backend/.env` is loaded automatically (also exported to the process so boto3 sees AWS credentials).
+
+---
+
+## Face providers
+
+`FACE_PROVIDER` picks the `FaceRecognizer` adapter. Use cases are the same for both.
+
+| Provider | Where faces live | Cost | Needs |
+|---|---|---|---|
+| `rekognition` (default) | AWS Rekognition collection `REKOGNITION_COLLECTION_ID` | Paid per image | AWS credentials |
+| `opencv` | `face_embeddings` table in the app database | Free (Apache 2.0 models), CPU only | Two ONNX model files |
+
+The `opencv` adapter detects faces with OpenCV YuNet, keeps the largest face, computes a 128-float SFace embedding and stores it (float32 bytes) with a new UUID face id. A search returns the stored face with the highest cosine similarity when it is at or above `OPENCV_COSINE_THRESHOLD`. An image that cannot be decoded counts as "no face". `deleteCollection` empties the table; `createCollection` loads and checks the models.
+
+Download the models once (they are not committed; the script writes a `.gitignore` inside `backend/models/`):
+
+```bash
+cd backend
+./scripts/download_opencv_models.sh            # into backend/models/
+FACE_PROVIDER=opencv uvicorn app.main:app --reload
+```
+
+If a model file is missing, face endpoints fail with a message naming the missing path. In Docker, mount the folder: `-v "$PWD/models:/app/models"` (the default paths resolve to `/app/models/...`).
+
+Faces indexed by one provider are not visible to the other: switching providers means registering faces again (`users.face_id` stores the provider's id).
 
 ---
 

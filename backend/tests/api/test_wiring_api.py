@@ -6,6 +6,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.adapters.inbound.http.api import create_api
 from app.adapters.outbound.aws.rekognition import RekognitionFaceRecognizer
+from app.adapters.outbound.opencv.face_recognizer import OpenCvFaceRecognizer
 from app.config.container import Container, UnconfiguredFaceRecognizer, build_face_recognizer
 from app.config.settings import Settings
 from tests.api.helpers import register_user, seed_catalog
@@ -72,5 +73,4 @@ def test_face_provider_selects_the_adapter():
     )
 
     assert isinstance(rekognition, RekognitionFaceRecognizer)
-    assert isinstance(opencv, UnconfiguredFaceRecognizer)
-    assert opencv.reason == "FACE_PROVIDER=opencv is not available yet"
+    assert isinstance(opencv, OpenCvFaceRecognizer)

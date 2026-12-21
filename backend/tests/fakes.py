@@ -220,3 +220,21 @@ def seed_catalog(roles, areas, places):
         areas.add(Area(id=None, name="Engineering")),
         places.add(Place(id=None, name="HQ", latitude="1", longitude="2", radius_meters=50)),
     )
+
+
+class InMemoryFaceEmbeddingStore:
+    """In-memory embedding store for the OpenCV face recognizer."""
+
+    def __init__(self):
+        self.rows: list[tuple[str, str, bytes]] = []
+
+    def add(self, face_id: str, external_id: str, embedding: bytes) -> None:
+        self.rows.append((face_id, external_id, embedding))
+
+    def all(self) -> list[tuple[str, bytes]]:
+        return [(face_id, embedding) for face_id, _, embedding in self.rows]
+
+    def clear(self) -> int:
+        deleted = len(self.rows)
+        self.rows.clear()
+        return deleted

@@ -84,7 +84,10 @@ def _attendance(user, place, day, exit_time=None):
 def test_schema_keeps_legacy_table_and_column_names(engine):
     inspector = inspect(engine)
 
-    assert set(inspector.get_table_names()) == {"roles", "areas", "places", "users", "attendance"}
+    # face_embeddings is the only addition: the OpenCV face recognizer's store.
+    assert set(inspector.get_table_names()) == {
+        "roles", "areas", "places", "users", "attendance", "face_embeddings",
+    }
     assert {c["name"] for c in inspector.get_columns("users")} == {
         "user_id", "name", "email", "password_hash", "role_id", "area_id", "place_id", "face_id",
     }

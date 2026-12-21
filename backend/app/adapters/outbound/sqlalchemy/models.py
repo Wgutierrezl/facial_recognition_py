@@ -2,9 +2,20 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import Column, Date, Float, ForeignKey, Integer, String, Time
+from sqlalchemy import (
+    Column,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+    Time,
+)
 from sqlalchemy.orm import declarative_base, relationship
 
 Base = declarative_base()
@@ -65,3 +76,14 @@ class AttendanceModel(Base):
 
     user = relationship(UserModel)
     place = relationship(PlaceModel)
+
+
+class FaceEmbeddingModel(Base):
+    """Face embeddings of the local OpenCV face recognizer (FACE_PROVIDER=opencv)."""
+
+    __tablename__ = "face_embeddings"
+
+    face_id = Column(String(36), primary_key=True)
+    external_id = Column(String(100), nullable=False)
+    embedding = Column(LargeBinary, nullable=False)  # float32 vector, native byte order
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))

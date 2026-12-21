@@ -49,6 +49,16 @@ class Settings(BaseSettings):
         ),
     )
 
+    # Local OpenCV adapter (YuNet detection + SFace embeddings). Download the
+    # models with scripts/download_opencv_models.sh.
+    opencv_detector_model_path: Path = (
+        BACKEND_DIR / "models" / "face_detection_yunet_2023mar.onnx"
+    )
+    opencv_recognizer_model_path: Path = (
+        BACKEND_DIR / "models" / "face_recognition_sface_2021dec.onnx"
+    )
+    opencv_cosine_threshold: float = 0.363
+
     # Comma-separated list. Empty means "*" in development and no origins elsewhere.
     cors_origins: str = ""
 
