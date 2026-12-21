@@ -15,6 +15,7 @@ from app.domain.errors import (
     FaceMismatchError,
     FaceNotRecognizedError,
     NoAttendanceForFiltersError,
+    NoAttendanceTodayError,
     NoOpenAttendanceError,
     UserNotFoundError,
 )
@@ -86,7 +87,7 @@ def test_register_entrance_with_unknown_face(world):
     with pytest.raises(FaceNotRecognizedError) as error:
         world.entrance.execute(user_id, 1, b"stranger")
 
-    assert str(error.value) == "your face doesnt coincide with the facial rekognition"
+    assert str(error.value) == "Face not recognized"
 
 
 def test_register_entrance_with_another_users_face(world):
@@ -96,7 +97,7 @@ def test_register_entrance_with_another_users_face(world):
     with pytest.raises(FaceMismatchError) as error:
         world.entrance.execute(alice_id, 1, bob_image)
 
-    assert str(error.value) == "your face doesnt coincide with the user save in the bd"
+    assert str(error.value) == "The face does not match the signed-in user"
 
 
 def test_register_entrance_for_unknown_user(world):
@@ -144,7 +145,7 @@ def test_register_exit_without_open_record(world):
     with pytest.raises(NoOpenAttendanceError) as error:
         world.exit.execute(user_id, image)
 
-    assert str(error.value) == "You already checked out"
+    assert str(error.value) == "There is no open check-in for today"
 
 
 def test_register_exit_with_unknown_face(world):
@@ -154,7 +155,7 @@ def test_register_exit_with_unknown_face(world):
     with pytest.raises(FaceNotRecognizedError) as error:
         world.exit.execute(user_id, b"stranger")
 
-    assert str(error.value) == "we dont rekognition your face id"
+    assert str(error.value) == "Face not recognized"
 
 
 def test_register_exit_with_another_users_face(world):
@@ -184,8 +185,9 @@ def test_attendance_queries(world):
     assert [a.user_id for a in queries.by_user(alice_id)] == [alice_id]
     assert queries.by_user(bob_id) == []
     assert queries.current(alice_id).user_id == alice_id
-    assert queries.current(bob_id) is None
-    assert len(queries.all()) == 1
+    with pytest.raises(NoAttendanceTodayError):
+        queries.current(bob_id)
+    assert len(queries.search(AttendanceFilter())) == 1
 
 
 def test_report_maps_rows_and_exports(world):
@@ -223,4 +225,4 @@ def test_report_without_rows_fails(world):
     with pytest.raises(NoAttendanceForFiltersError) as error:
         AttendanceReport(world.attendances, FakeReportExporter()).execute(AttendanceFilter())
 
-    assert str(error.value) == "No existen asistencias con los filtros enviados"
+    assert str(error.value) == "No attendance matches the filters"

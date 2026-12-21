@@ -59,15 +59,15 @@ def admin_headers() -> dict[str, str]:
 
 def seed_catalog(client: TestClient) -> Catalog:
     headers = admin_headers()
-    admin = client.post("/api/roles/createRole", json={"name": "admin"}, headers=headers).json()
+    admin = client.post("/api/roles", json={"name": "admin"}, headers=headers).json()
     employee = client.post(
-        "/api/roles/createRole", json={"name": "employee"}, headers=headers
+        "/api/roles", json={"name": "employee"}, headers=headers
     ).json()
     area = client.post(
-        "/api/areas/createArea", json={"name": "Engineering"}, headers=headers
+        "/api/areas", json={"name": "Engineering"}, headers=headers
     ).json()
     place = client.post(
-        "/api/places/createPlace",
+        "/api/places",
         json={"name": "HQ", "latitude": "6.25", "longitude": "-75.56", "radius_meters": 80},
         headers=headers,
     ).json()
@@ -87,7 +87,7 @@ def register_user(
     image = image if image is not None else f"{name}-face".encode()
     role_id = catalog.employee_role_id if role_id is None else role_id
     return client.post(
-        "/api/users/registerUser",
+        "/api/auth/register",
         data={
             "name": name,
             "email": f"{name}@example.com",
@@ -105,7 +105,7 @@ def register_user(
 
 
 def login(client: TestClient, email: str, password: str = PASSWORD):
-    return client.post("/api/users/loginManually", json={"email": email, "password": password})
+    return client.post("/api/auth/login", json={"email": email, "password": password})
 
 
 def create_logged_user(
@@ -119,7 +119,7 @@ def create_logged_user(
         user_id, email, face_id = user.user_id, user.email, user.face_id
     else:
         response = register_user(client, catalog, name, image=image)
-        assert response.status_code == 200, response.text
+        assert response.status_code == 201, response.text
         body = response.json()
         user_id, email, face_id = body["user_id"], body["email"], body["face_id"]
     token = login(client, email).json()["token"]

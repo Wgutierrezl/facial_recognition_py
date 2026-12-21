@@ -1,7 +1,8 @@
 """Domain errors.
 
 Messages are part of the public HTTP contract (they reach clients verbatim),
-so they must not change without updating the API contract tests.
+so they must not change without updating the API contract tests. The base
+class of each error decides its HTTP status (see adapters/inbound/http/errors.py).
 """
 
 from __future__ import annotations
@@ -14,42 +15,32 @@ class DomainError(Exception):
         super().__init__(message or self.default_message)
 
 
-# --- Business rule violations (reported to clients as 400) -----------------
+# --- Business rule violations (HTTP 400) ------------------------------------
 
 
 class BusinessRuleViolationError(DomainError):
-    """A request that breaks a business rule. Legacy code raised ValueError."""
-
-
-class EmailAlreadyRegisteredError(BusinessRuleViolationError):
-    default_message = "User with this email already exists"
-
-
-class FaceAlreadyRegisteredError(BusinessRuleViolationError):
-    default_message = "User with this face already exists"
+    """A request that breaks a business rule."""
 
 
 class FaceNotRecognizedError(BusinessRuleViolationError):
-    default_message = "your face doesnt coincide with the facial rekognition"
+    default_message = "Face not recognized"
 
 
 class FaceMismatchError(BusinessRuleViolationError):
-    default_message = "your face doesnt coincide with the user save in the bd"
+    default_message = "The face does not match the signed-in user"
 
 
 class EntranceAlreadyRegisteredError(BusinessRuleViolationError):
     def __init__(self, entry_time: object):
-        super().__init__(
-            f"you cant check the entrance, because you checked at {entry_time}"
-        )
+        super().__init__(f"You already checked in today at {entry_time}")
 
 
 class NoOpenAttendanceError(BusinessRuleViolationError):
-    default_message = "You already checked out"
+    default_message = "There is no open check-in for today"
 
 
 class MissingImageError(BusinessRuleViolationError):
-    default_message = "you must to upload a image"
+    default_message = "An image is required"
 
 
 class TooManyEnrollmentPhotosError(BusinessRuleViolationError):
@@ -73,7 +64,7 @@ class MultiPhotoEnrollmentNotSupportedError(BusinessRuleViolationError):
     default_message = "Extra photos are not supported by the configured face provider"
 
 
-# --- Lookups and other failures ---------------------------------------------
+# --- Not found (HTTP 404) ---------------------------------------------------
 
 
 class NotFoundError(DomainError):
@@ -97,21 +88,68 @@ class PlaceNotFoundError(NotFoundError):
 
 
 class NoAttendanceForFiltersError(NotFoundError):
-    default_message = "No existen asistencias con los filtros enviados"
+    default_message = "No attendance matches the filters"
 
 
-class InvalidCredentialsError(DomainError):
-    default_message = "Invalid credentials ()"
+class NoAttendanceTodayError(NotFoundError):
+    default_message = "You have not checked in today"
 
 
-class DuplicateNameError(DomainError):
+# --- Conflicts with existing data (HTTP 409) --------------------------------
+
+
+class ConflictError(DomainError):
+    pass
+
+
+class EmailAlreadyRegisteredError(ConflictError):
+    default_message = "A user with this email already exists"
+
+
+class FaceAlreadyRegisteredError(ConflictError):
+    default_message = "A user with this face already exists"
+
+
+class DuplicateNameError(ConflictError):
     def __init__(self, name: str):
         super().__init__(f"An item named '{name}' already exists")
 
 
-class NoFaceDetectedError(DomainError):
-    default_message = "No se detectó ningún rostro en la imagen"
+# --- Authentication (HTTP 401) ----------------------------------------------
 
 
-class InvalidTokenError(DomainError):
+class AuthenticationError(DomainError):
+    pass
+
+
+class InvalidCredentialsError(AuthenticationError):
+    default_message = "Invalid email or password"
+
+
+class UnknownFaceError(AuthenticationError):
+    """Face login found nobody with this face."""
+
+    default_message = "Face not recognized"
+
+
+class InvalidTokenError(AuthenticationError):
     default_message = "Invalid authentication credentials"
+
+
+# --- Unusable input and unavailable services --------------------------------
+
+
+class NoFaceDetectedError(DomainError):
+    """HTTP 422: the image is valid but shows no face."""
+
+    default_message = "No face detected in the image"
+
+
+class FaceRecognitionUnavailableError(DomainError):
+    """HTTP 503: the face provider is misconfigured. ``reason`` is for operators only."""
+
+    default_message = "Face recognition is not available"
+
+    def __init__(self, reason: str):
+        super().__init__()
+        self.reason = reason

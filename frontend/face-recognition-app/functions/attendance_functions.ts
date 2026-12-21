@@ -1,9 +1,25 @@
-import api from "./api_function";
+import api, { getErrorMessage } from "./api_function";
 import * as FileSystem from 'expo-file-system';
 import { File, Directory, Paths } from 'expo-file-system';
 import { AttendanceEntrance, AttendanceExit, AttendanceFilter, AttendanceResponse } from "./models/attendance";
 import { Buffer } from 'buffer';
 import * as Sharing from 'expo-sharing';
+
+// Builds the query params shared by GET /attendance and GET /attendance/report.
+// Dates are sent as YYYY-MM-DD; empty filters are omitted.
+function toAttendanceParams(filter: AttendanceFilter = {}): Record<string, string | number> {
+    const params: Record<string, string | number> = {};
+    if (filter.user_id) params.user_id = filter.user_id;
+    if (filter.place_id != null) params.place_id = filter.place_id;
+    if (filter.area_id != null) params.area_id = filter.area_id;
+    if (filter.start_date) params.from = toIsoDate(filter.start_date);
+    if (filter.end_date) params.to = toIsoDate(filter.end_date);
+    return params;
+}
+
+function toIsoDate(date: Date): string {
+    return new Date(date).toISOString().slice(0, 10);
+}
 
 //METHOD TO REGISTER ENTRANCE
 export async function RegisterEntrance(data: AttendanceEntrance): Promise<AttendanceResponse | void> {
@@ -28,10 +44,10 @@ export async function RegisterEntrance(data: AttendanceEntrance): Promise<Attend
             name: data.file.name || 'face.jpg',
         } as any);
 
-        console.log('📤 Enviando FormData a /attendance/registerEntrance');
+        console.log('📤 Enviando FormData a /attendance/check-in');
 
         const response = await api.post<AttendanceResponse>(
-            '/attendance/registerEntrance',
+            '/attendance/check-in',
             formData,
             {
                 headers: {
@@ -54,7 +70,7 @@ export async function RegisterEntrance(data: AttendanceEntrance): Promise<Attend
         
         if (error.response) {
             const statusCode = error.response.status;
-            const errorMessage = error.response.data?.detail || error.message;
+            const errorMessage = getErrorMessage(error, error.message);
             console.error(`❌ Backend respondió ${statusCode}: ${errorMessage}`);
             throw new Error(errorMessage);
         } else if (error.request) {
@@ -86,10 +102,10 @@ export async function RegisterExit(data: AttendanceExit): Promise<AttendanceResp
             name: data.file.name || 'face.jpg',
         } as any);
 
-        console.log('📤 Enviando FormData a /attendance/registerExit');
+        console.log('📤 Enviando FormData a /attendance/check-out');
 
         const response = await api.post<AttendanceResponse>(
-            '/attendance/registerExit',
+            '/attendance/check-out',
             formData,
             {
                 headers: {
@@ -111,7 +127,7 @@ export async function RegisterExit(data: AttendanceExit): Promise<AttendanceResp
         
         if (error.response) {
             const statusCode = error.response.status;
-            const errorMessage = error.response.data?.detail || error.message;
+            const errorMessage = getErrorMessage(error, error.message);
             console.error(`❌ Backend respondió ${statusCode}: ${errorMessage}`);
             throw new Error(errorMessage);
         } else if (error.request) {
@@ -129,56 +145,34 @@ export async function GetMyAttendance()  : Promise<AttendanceResponse[] | void>{
     try{
         
 
-        const response=await api.get<AttendanceResponse[]>('/attendance/getMyAttendance')
+        const response=await api.get<AttendanceResponse[]>('/attendance/me')
         console.log(response.data);
         return response.data;
 
     }catch(error:any){
-        const statusCode=error.response.status
-        if(statusCode===404 || statusCode===400 || statusCode===500){
-            console.log(`el usuario aun no tiene asistencias registradas : ${error.message}`)
-            return []
-        }
-
-        throw error;
+        // No attendance yet is 200 []; any error here is a real failure
+        throw new Error(getErrorMessage(error, 'Error al obtener asistencias'));
     }
     
 }
 
-//METHOD TO GET ATTENDANCE BY USER ID
-export async function GetAttendanceByUserId(user_id:string)  : Promise<AttendanceResponse[] | void>{
-    try{
-        const response=await api.get<AttendanceResponse[]>(`/attendance/getAttendanceByUserId/${user_id}`)
-        console.log(response.data);
-        return response.data;
-
-    }catch(error:any){
-        const statusCode=error.response.status
-        if(statusCode===404 || statusCode===400){
-            console.log(`ha ocurrido un error ${error.message}`)
-            return ;
-        }
-
-        throw error;
-    }
-    
+//METHOD TO GET THE ATTENDANCE OF ONE USER - ADMIN
+export async function GetAttendanceByUserId(user_id:string)  : Promise<AttendanceResponse[]>{
+    return GetAllAttendance({ user_id });
 }
 
-//METHOD TO GET ALL ATTENDANCE
-export async function GetAllAttendance()  : Promise<AttendanceResponse[] | void>{
+//METHOD TO GET ALL ATTENDANCE, OPTIONALLY FILTERED - ADMIN
+export async function GetAllAttendance(filter: AttendanceFilter = {})  : Promise<AttendanceResponse[]>{
     try{
-        const response=await api.get<AttendanceResponse[]>(`/attendance/getAllAttendance`)
+        const response=await api.get<AttendanceResponse[]>('/attendance', {
+            params: toAttendanceParams(filter),
+        })
         console.log(response.data);
         return response.data;
 
     }catch(error:any){
-        const statusCode=error.response.status
-        if(statusCode===404 || statusCode===400){
-            console.log(`ha ocurrido un error ${error.message}`)
-            return ;
-        }
-
-        throw error;
+        // No matches is 200 []; 403: not an admin; 422: invalid filter value
+        throw new Error(getErrorMessage(error, 'Error al obtener asistencias'));
     }
     
 }
@@ -186,16 +180,16 @@ export async function GetAllAttendance()  : Promise<AttendanceResponse[] | void>
 //METHOD TO GET THE ACTUAL ATTENDANCE BY THE STATE
 export async function GetActualAttendance(): Promise<AttendanceResponse | void> {
     try {
-        const response = await api.get<AttendanceResponse>('/attendance/getActualAttendance');
+        const response = await api.get<AttendanceResponse>('/attendance/me/current');
         console.log('✅ GetActualAttendance:', response.data);
         return response.data;
 
     } catch (error: any) {
-        // ✅ No mostrar error si es 400/404 (significa que no hay asistencia activa)
+        // ✅ 404 significa que no hay asistencia activa: no es un error
         if (error.response) {
             const statusCode = error.response.status;
             
-            if (statusCode === 400 || statusCode === 404) {
+            if (statusCode === 404) {
                 console.log('ℹ️ El usuario aún no ha marcado entrada:', error.response.data?.detail);
                 return; // Retornar vacío sin lanzar error
             }
@@ -215,7 +209,8 @@ export async function DownloadExcelReport(data: AttendanceFilter) {
         const file = new File(Paths.cache, fileName);
 
         // Descargar con Axios
-        const response = await api.post('/attendance/createReportAttendance', data, {
+        const response = await api.get('/attendance/report', {
+            params: toAttendanceParams(data),
             responseType: 'arraybuffer', 
             headers: {
                 'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

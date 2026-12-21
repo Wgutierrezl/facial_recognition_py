@@ -1,4 +1,4 @@
-import api from "./api_function";
+import api, { getErrorMessage } from "./api_function";
 import { LoginDTO, LogUser, SessionDTO, UserCreate, UserResponse } from "./models/user";
 
 //METHOD TO REGISTER AN USER
@@ -8,7 +8,6 @@ export async function RegisterUser(data:UserCreate) : Promise<UserResponse | voi
         form.append('name',data.name);
         form.append('email',data.email);
         form.append('password', data.password);
-        form.append('role_id', data.role_id.toString());
         form.append('area_id', data.area_id.toString());
         form.append('place_id', data.place_id.toString());
 
@@ -35,13 +34,12 @@ export async function RegisterUser(data:UserCreate) : Promise<UserResponse | voi
         console.log('📤 Sending registration data:', {
             name: data.name,
             email: data.email,
-            role_id: data.role_id,
             area_id: data.area_id,
             place_id: data.place_id,
             hasFile: !!data.file,
         });
 
-        const response=await api.post<UserResponse>('/users/registerUser',form,{
+        const response=await api.post<UserResponse>('/auth/register',form,{
             headers:{
                 'Content-Type':'multipart/form-data'
             }
@@ -56,7 +54,8 @@ export async function RegisterUser(data:UserCreate) : Promise<UserResponse | voi
         
         // Proporcionar mensaje de error más específico
         if (error.response) {
-            throw new Error(error.response.data?.message || 'Error del servidor al registrar usuario');
+            // 409: email or face already registered, 400: photo rules, 422: no face detected
+            throw new Error(getErrorMessage(error, 'Error del servidor al registrar usuario'));
         } else if (error.request) {
             throw new Error('No se pudo conectar con el servidor. Verifica tu conexión a internet.');
         } else {
@@ -71,7 +70,7 @@ export async function GetUserByFaceId(data:LogUser) : Promise<SessionDTO | void>
         const form=new FormData();
         form.append('image',data.image as any);
 
-        const response=await api.post<SessionDTO>('/users/searchUserByFace',form,{
+        const response=await api.post<SessionDTO>('/auth/login/face',form,{
             headers:{
                 'Content-Type':'multipart/form-data'
             }
@@ -81,21 +80,22 @@ export async function GetUserByFaceId(data:LogUser) : Promise<SessionDTO | void>
         return response.data;
 
     }catch(error:any){
-        console.error('Error getting user by face id:',error.message);
+        // 401: face not recognized, 422: no face detected in the image
+        console.error('Error getting user by face id:', getErrorMessage(error, error.message));
     }
 }
 
 //METHOD TO LOG USER MANUALLY
 export async function LoginManually(data:LoginDTO) : Promise<SessionDTO | void> {
     try{
-        const response=await api.post<SessionDTO>('/users/loginManually',data)
+        const response=await api.post<SessionDTO>('/auth/login',data)
         console.log(response.data)
         return response.data
 
     }catch(error:any){
-        const statusCode=error.response.status
-        if(statusCode===401 || statusCode===404){
-            console.log(`ha ocurrido un error ${error.message}`)
+        // 401: invalid credentials
+        if(error.response?.status===401){
+            console.log(`ha ocurrido un error ${getErrorMessage(error, error.message)}`)
             return ;
         }
 
@@ -108,14 +108,14 @@ export async function LoginManually(data:LoginDTO) : Promise<SessionDTO | void> 
 //METHOD TO GET ALL USERS - ADMIN
 export async function GetAllUsers() : Promise<UserResponse[] | void> {
     try{
-        const response=await api.get<UserResponse[]>('/users/getAllUsers')
+        const response=await api.get<UserResponse[]>('/users')
         console.log(response.data)
         return response.data 
 
     }catch(error:any){
-        const statusCode=error.response.status
-        if(statusCode===401 || statusCode===404){
-            console.log(`ha ocurrido un error ${error.message}`)
+        // An empty user list is 200 []; only a missing or expired session is swallowed here
+        if(error.response?.status===401){
+            console.log(`ha ocurrido un error ${getErrorMessage(error, error.message)}`)
             return ;
         }
 
@@ -128,14 +128,15 @@ export async function GetAllUsers() : Promise<UserResponse[] | void> {
 //METHOD TO GET USER PROFILE
 export async function GetProfile() : Promise<UserResponse | void> {
     try{
-        const response=await api.get<UserResponse>('/users/getProfile')
+        const response=await api.get<UserResponse>('/users/me')
         console.log(response.data)
         return response.data
 
     }catch(error:any){
-        const statusCode=error.response.status
+        // 401: missing or expired session, 404: the user no longer exists
+        const statusCode=error.response?.status
         if(statusCode===401 || statusCode===404){
-            console.log(`ha ocurrido un error ${error.message}`)
+            console.log(`ha ocurrido un error ${getErrorMessage(error, error.message)}`)
             return ;
         }
 

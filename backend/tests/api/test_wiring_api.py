@@ -12,7 +12,7 @@ from app.adapters.outbound.aws.rekognition import RekognitionFaceRecognizer
 from app.adapters.outbound.opencv.face_recognizer import OpenCvFaceRecognizer
 from app.config.container import Container, UnconfiguredFaceRecognizer, build_face_recognizer
 from app.config.settings import Settings
-from tests.api.helpers import admin_headers, register_user, seed_catalog
+from tests.api.helpers import register_user, seed_catalog
 
 
 def build_client(**settings_values):
@@ -42,14 +42,11 @@ def test_missing_collection_id_fails_only_face_features():
         assert isinstance(container.face_recognizer, UnconfiguredFaceRecognizer)
         catalog = seed_catalog(client)
         response = register_user(client, catalog, "alice")
-        collection = client.post("/api/rekognition/createCollection", headers=admin_headers())
+        areas = client.get("/api/areas")
 
-    assert response.status_code == 500
-    assert response.json() == {
-        "detail": "Internal Server Error (): "
-        "REKOGNITION_COLLECTION_ID environment variable is not set"
-    }
-    assert collection.status_code == 400
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Face recognition is not available"}
+    assert areas.status_code == 200
 
 
 def test_cors_origins_come_from_settings():

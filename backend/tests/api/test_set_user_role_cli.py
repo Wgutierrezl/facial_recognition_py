@@ -39,7 +39,7 @@ def container(tmp_path):
 
 def role_at_login(container, email):
     with TestClient(create_api(container, [])) as client:
-        return login(client, email, "pw").json()["rol"]
+        return login(client, email, "pw").json()["role"]
 
 
 def test_cli_demotes_an_admin_while_another_admin_remains(container, capsys):

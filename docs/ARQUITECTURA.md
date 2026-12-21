@@ -69,7 +69,7 @@ sequenceDiagram
     participant Rek as AWS Rekognition
     participant DB as Base de datos
 
-    App->>API: POST /api/users/registerUser\n(multipart: datos + imagen facial)
+    App->>API: POST /api/auth/register\n(multipart: datos + imagen facial)
     API->>Rek: search_faces_by_image(image_bytes, threshold=80)
     alt Rostro ya registrado
         Rek-->>API: FaceMatch encontrado
@@ -96,18 +96,18 @@ sequenceDiagram
     participant Rek as AWS Rekognition
     participant DB as Base de datos
 
-    App->>API: POST /api/attendance/registerEntrance\n(JWT + multipart: imagen + place_id)
+    App->>API: POST /api/attendance/check-in\n(JWT + multipart: imagen + place_id)
     API->>API: Verificar JWT → extraer user_id del payload
     API->>Rek: search_faces_by_image(image_bytes, threshold=80, max_faces=1)
     alt Sin match
         Rek-->>API: FaceMatches vacío
-        API-->>App: HTTP 401 — identidad no verificada
+        API-->>App: HTTP 400 — Face not recognized
     end
     Rek-->>API: FaceId del match
     API->>DB: SELECT users WHERE face_id = <FaceId retornado>
     alt FaceId no coincide con usuario autenticado
         DB-->>API: Usuario diferente
-        API-->>App: HTTP 403 — rostro no pertenece al usuario del token
+        API-->>App: HTTP 400 — The face does not match the signed-in user
     end
     DB-->>API: Usuario verificado
     API->>DB: INSERT attendance (user_id, place_id, work_date=hoy, entry_time=ahora)
@@ -141,7 +141,7 @@ require_roles()    ← verifica que el campo "role" del payload sea el requerido
 
 Ejemplo de ruta protegida:
 ```python
-@router.get('/getAllUsers', dependencies=[Depends(require_roles('admin'))])
+@router.get("", dependencies=[Depends(require_roles("admin"))])  # GET /api/users
 ```
 
 ### Credenciales AWS
@@ -203,19 +203,20 @@ Key decisions:
 - **Face recognition is a port** (`FaceRecognizer`: `ensure_ready`, `reset`, `index_face`, `search_face`). `FACE_PROVIDER` picks the adapter. Collection id, region and match threshold live in adapter settings, never in use cases. The Rekognition client is created lazily, once per process.
 - **Two face providers, no lock-in.** `FACE_PROVIDER=rekognition` uses AWS Rekognition. `FACE_PROVIDER=opencv` runs locally and for free: OpenCV YuNet detects the face, SFace turns the largest face into a 128-float embedding, and the embedding is stored in the `face_embeddings` table (`face_id` UUID, `external_id`, `embedding` float32 bytes, `created_at`). A search returns the best cosine match at or above `OPENCV_COSINE_THRESHOLD` (default `0.363`, the SFace recommendation). Registration may add up to 2 extra photos of the same person: their embeddings must match the main photo and are stored concatenated in the same row, so one face id can be matched by any of its photos. The Rekognition adapter rejects extra photos until it uses Rekognition user vectors. Models are loaded on first use, so the API starts without them; `scripts/download_opencv_models.sh` fetches them from the official opencv_zoo. Face ids are provider-specific: switching providers means re-registering faces.
 - **Clock is a port**, so check-in/out rules are tested with a fixed time.
-- **Legacy HTTP contract is preserved.** The old controllers wrapped their own 404/401 errors in 500 responses (for example `500 "Internal Server Error (): 404: User not found"`). The routers reproduce those envelopes on purpose; `tests/api` pins them. Fixing them is a separate, explicit API change.
+- **Errors map by type.** Each domain error's base class decides its HTTP status (`BusinessRuleViolationError` 400, `AuthenticationError` 401, `NotFoundError` 404, `ConflictError` 409, `NoFaceDetectedError` 422, `FaceRecognitionUnavailableError` 503). One exception handler in `adapters/inbound/http/errors.py` does the mapping and also generates the documented error examples in Swagger, so routers have no `try/except`. Anything unexpected is a plain `500 Internal Server Error`.
+- **Resource-oriented REST API (v2).** `/api/auth/*` for sign-up and login, `/api/users`, `/api/attendance` (with query filters, shared by the list and the Excel report), `/api/roles`, `/api/areas`, `/api/places`. Destructive operations on the face gallery are server commands (`python -m app.reset_face_gallery`), not endpoints.
 - **Tables are created at startup** (FastAPI lifespan), not at import time.
 
-Known legacy bugs kept on purpose (see `tests/api/test_known_bugs.py`, marked `xfail`):
+Known bugs not fixed yet (see `tests/api/test_known_bugs.py`, marked `xfail`):
 
-1. Not-found and invalid-credential errors surface as HTTP 500 (or 400 for `getActualAttendance` and the report).
-2. Registration indexes the face before saving the user. If the insert fails (for example a duplicate `name`), the face stays in the gallery and blocks that face from registering again.
-3. Shifts crossing midnight cannot be closed (`registerExit` only looks at today's record) and `worked_hours` would be negative.
+1. Registration indexes the face before saving the user. If the insert fails (for example a duplicate `name`), the face stays in the gallery and blocks that face from registering again.
+2. Shifts crossing midnight cannot be closed (`check-out` only looks at today's record) and `worked_hours` would be negative.
 
 Fixed:
 
-- The `/api/roles`, `/api/areas` and `/api/places` create endpoints and `/api/rekognition/*` now require the `admin` role (401 without a token, 403 for other roles).
-- `registerUser` used to trust the `role_id` sent by the client, so anyone could register as an admin. Public registration now always grants the `employee` role and ignores `role_id`. The first admin is created with `python -m app.bootstrap_admin` (see `backend/README.md`); after that, an admin promotes users with `PUT /api/users/updateUserRole/{user_id}`. The API never changes an admin's role, so admins cannot remove each other; `python -m app.set_user_role` demotes an admin from the server and never removes the last one. A role change applies from the user's next login, because the role travels in the JWT: a demoted admin keeps admin access until their current token expires.
+- The `/api/roles`, `/api/areas` and `/api/places` create endpoints require the `admin` role (401 without a token, 403 for other roles).
+- Not-found and invalid-credential errors used to surface as HTTP 500 (or 400). They now return 404 and 401 with plain English messages, and empty lists return `200 []`.
+- Registration used to trust the `role_id` sent by the client, so anyone could register as an admin. Public registration now always grants the `employee` role and ignores `role_id`. The first admin is created with `python -m app.bootstrap_admin` (see `backend/README.md`); after that, an admin promotes users with `PATCH /api/users/{user_id}/role`. The API never changes an admin's role, so admins cannot remove each other; `python -m app.set_user_role` demotes an admin from the server and never removes the last one. A role change applies from the user's next login, because the role travels in the JWT: a demoted admin keeps admin access until their current token expires.
 
 ---
 
