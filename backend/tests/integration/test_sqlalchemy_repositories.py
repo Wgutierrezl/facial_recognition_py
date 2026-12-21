@@ -165,7 +165,7 @@ def test_attendance_add_update_and_lookups(session, seeded):
     assert repository.find_by_user_and_date(alice.user_id, today) == closed
     assert repository.list_by_user(alice.user_id) == [closed]
     assert repository.list_by_user("ghost") == []
-    assert repository.list() == [closed]
+    assert repository.search(AttendanceFilter()) == [closed]
 
 
 def test_attendance_search_applies_every_filter(session, seeded):

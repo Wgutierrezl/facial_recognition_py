@@ -41,4 +41,4 @@ def test_entrance_is_rejected_when_already_checked_in_today():
     with pytest.raises(EntranceAlreadyRegisteredError) as error:
         ensure_no_entrance_today(existing)
 
-    assert str(error.value) == "you cant check the entrance, because you checked at 08:00:01.000250"
+    assert str(error.value) == "You already checked in today at 08:00:01.000250"

@@ -26,7 +26,7 @@ from dotenv import load_dotenv
 from app.application.dto import BootstrapAdminCommand
 from app.config.container import Container
 from app.config.settings import get_settings
-from app.domain.errors import DomainError
+from app.domain.errors import DomainError, FaceRecognitionUnavailableError
 
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -85,7 +85,10 @@ def main(
     with container.session_factory() as session:
         try:
             admin = container.bootstrap_admin(session).execute(command)
-        # RuntimeError: the face provider is misconfigured (collection id, models, AWS).
+        except FaceRecognitionUnavailableError as error:
+            print(f"error: {error}: {error.reason}", file=sys.stderr)
+            return 1
+        # RuntimeError: the face provider failed (models, AWS).
         except (DomainError, RuntimeError) as error:
             print(f"error: {error}", file=sys.stderr)
             return 1
