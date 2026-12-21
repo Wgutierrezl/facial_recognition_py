@@ -14,6 +14,7 @@ from app.application.ports import (
 )
 from app.domain.entities import User
 from app.domain.errors import (
+    AdminDemotionNotAllowedError,
     EmailAlreadyRegisteredError,
     FaceAlreadyRegisteredError,
     InvalidCredentialsError,
@@ -123,11 +124,20 @@ class UserQueries:
 
 
 class ChangeUserRole:
-    """An admin changes a user's role. The system always keeps at least one admin."""
+    """Change a user's role.
 
-    def __init__(self, users: UserRepository, roles: RoleRepository):
+    Through the API (default) an admin may promote users but never change
+    another admin's role, so admins cannot remove each other. The server
+    command line passes ``can_demote_admins=True``; even then the system
+    always keeps at least one admin.
+    """
+
+    def __init__(
+        self, users: UserRepository, roles: RoleRepository, *, can_demote_admins: bool = False
+    ):
         self._users = users
         self._roles = roles
+        self._can_demote_admins = can_demote_admins
 
     def execute(self, user_id: str, role_id: int) -> User:
         user = self._users.get_by_id(user_id)
@@ -137,9 +147,11 @@ class ChangeUserRole:
         if role is None:
             raise RoleNotFoundError()
 
-        demoting_admin = _is_admin(user) and role.name != ADMIN_ROLE
-        if demoting_admin and sum(1 for other in self._users.list() if _is_admin(other)) <= 1:
-            raise LastAdminRoleError()
+        if _is_admin(user) and role.name != ADMIN_ROLE:
+            if not self._can_demote_admins:
+                raise AdminDemotionNotAllowedError()
+            if sum(1 for other in self._users.list() if _is_admin(other)) <= 1:
+                raise LastAdminRoleError()
 
         return self._users.update_role(user_id, role.id)
 

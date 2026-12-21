@@ -2,6 +2,7 @@
 
 import os
 
+import pytest
 from jose import jwt
 
 from tests.api.helpers import (
@@ -339,14 +340,19 @@ def test_update_user_role_with_unknown_user_or_role_is_not_found(client, catalog
     assert unknown_role.json() == {"detail": "Role not found"}
 
 
-def test_the_last_admin_cannot_demote_themselves(client, catalog):
+@pytest.mark.parametrize("target", ["self", "another admin"])
+def test_admins_cannot_be_demoted_through_the_api(client, catalog, target):
     admin = create_logged_user(client, catalog, "root", admin=True)
+    other = create_logged_user(client, catalog, "ops", admin=True)
+    victim = admin if target == "self" else other
 
-    response = update_role(client, admin.user_id, catalog.employee_role_id, admin.headers)
+    response = update_role(client, victim.user_id, catalog.employee_role_id, admin.headers)
 
     assert response.status_code == 400
-    assert response.json() == {"detail": "The last admin cannot lose the admin role"}
-    assert login(client, admin.email).json()["rol"] == "admin"
+    assert response.json() == {
+        "detail": "An admin's role can only be changed with the server command line"
+    }
+    assert login(client, victim.email).json()["rol"] == "admin"
 
 
 def test_update_user_role_without_role_id_is_unprocessable(client, catalog):

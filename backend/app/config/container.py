@@ -183,8 +183,14 @@ class Container:
             SqlAlchemyUserRepository(session), self.face_recognizer, self.token_service
         )
 
-    def change_user_role(self, session: Session) -> ChangeUserRole:
-        return ChangeUserRole(SqlAlchemyUserRepository(session), SqlAlchemyRoleRepository(session))
+    def change_user_role(
+        self, session: Session, *, can_demote_admins: bool = False
+    ) -> ChangeUserRole:
+        return ChangeUserRole(
+            SqlAlchemyUserRepository(session),
+            SqlAlchemyRoleRepository(session),
+            can_demote_admins=can_demote_admins,
+        )
 
     def user_queries(self, session: Session) -> UserQueries:
         return UserQueries(SqlAlchemyUserRepository(session))

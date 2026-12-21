@@ -25,7 +25,9 @@ app/
 ├── config/
 │   ├── settings.py         # Environment configuration (pydantic-settings)
 │   └── container.py        # Composition root: wires adapters into use cases
-└── main.py                 # ASGI entry point (uvicorn app.main:app)
+├── main.py                 # ASGI entry point (uvicorn app.main:app)
+├── bootstrap_admin.py      # CLI: create the first admin
+└── set_user_role.py        # CLI: change a user's role, including demoting an admin
 ```
 
 Dependency rule: `domain` ← `application` ← `adapters` ← `config`. Only `config` and `main.py` know concrete adapters. `tests/unit/test_architecture.py` fails if an inner layer imports an outer one.
@@ -44,7 +46,7 @@ All endpoints use the `/api` prefix, except `/health`. Swagger UI: `http://local
 | `GET` | `/api/users/getAllUsers` | JWT · admin | — | `UserResponse[]` |
 | `GET` | `/api/users/getProfile` | JWT | — | `UserResponse` |
 | `GET` | `/api/users/getUserById/{user_id}` | JWT · admin | — | `UserResponse` |
-| `PUT` | `/api/users/updateUserRole/{user_id}` | JWT · admin | JSON: `{ role_id }` | `UserResponse`. 404 `User not found` / `Role not found`; 400 `The last admin cannot lose the admin role`. The new role applies from the user's next login (the role travels in the JWT); a demoted admin keeps admin access until their current token expires (`JWT_EXPIRE_MINUTES`). |
+| `PUT` | `/api/users/updateUserRole/{user_id}` | JWT · admin | JSON: `{ role_id }` | `UserResponse`. 404 `User not found` / `Role not found`; 400 `An admin's role can only be changed with the server command line` (admins cannot demote each other; see *Changing an admin's role*). The new role applies from the user's next login (the role travels in the JWT). |
 | `POST` | `/api/attendance/registerEntrance` | JWT | multipart: `place_id`, `image` | `AttendanceResponse` |
 | `POST` | `/api/attendance/registerExit` | JWT | multipart: `image` | `AttendanceResponse` |
 | `GET` | `/api/attendance/getMyAttendance` | JWT | — | `AttendanceResponse[]` |
@@ -148,6 +150,17 @@ python -m app.bootstrap_admin --name "Jane Admin" --email jane@example.com \
 ```
 
 The password comes from `BOOTSTRAP_ADMIN_PASSWORD` or is prompted for; it is never an argument, so it stays out of the shell history. Optional: `--area` (default `Administration`), `--place` (default `Main office`) and `--radius-meters` (default `100`). With Docker Compose, copy the photo into `backend/data/` (mounted at `/app/data`) and run `docker compose run --rm backend python -m app.bootstrap_admin --photo /app/data/jane.jpg ...`. Run `python -m app.bootstrap_admin --help` for every option.
+
+### Changing an admin's role
+
+Through the API an admin can promote users (`PUT /api/users/updateUserRole/{user_id}`) but never change another admin's role, so admins cannot remove each other. Demote an admin from the server instead; it refuses to remove the last admin:
+
+```bash
+cd backend
+python -m app.set_user_role --email jane@example.com --role employee
+```
+
+The change applies from the user's next login: a demoted admin keeps admin access until their current token expires (`JWT_EXPIRE_MINUTES`). Email and role name must match exactly (case-sensitive). With Docker Compose: `docker compose run --rm backend python -m app.set_user_role ...`; run `--help` for the options.
 
 ---
 

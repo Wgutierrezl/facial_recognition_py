@@ -10,6 +10,7 @@ from app.application.use_cases.users import (
 )
 from app.domain.entities import Role
 from app.domain.errors import (
+    AdminDemotionNotAllowedError,
     EmailAlreadyRegisteredError,
     EnrollmentPhotosMismatchError,
     FaceAlreadyRegisteredError,
@@ -263,28 +264,46 @@ def test_change_user_role_rejects_unknown_user_or_role(register, users, change_r
     assert users.get_by_id(alice.user_id).role.name == "employee"
 
 
-def test_the_last_admin_cannot_lose_the_admin_role(register, users, change_role, admin_role):
-    root = register.execute(command(name="root", image=b"root-face", role_name="admin"))
-    employee_role_id = register.execute(command()).role_id
-
-    with pytest.raises(LastAdminRoleError) as error:
-        change_role.execute(root.user_id, employee_role_id)
-
-    assert str(error.value) == "The last admin cannot lose the admin role"
-    assert users.get_by_id(root.user_id).role == admin_role
-
-
-def test_an_admin_can_be_demoted_while_another_admin_remains(
+def test_an_admin_cannot_be_demoted_through_the_api_use_case(
     register, users, change_role, admin_role
 ):
     root = register.execute(command(name="root", image=b"root-face", role_name="admin"))
     register.execute(command(name="ops", image=b"ops-face", role_name="admin"))
     employee_role_id = register.execute(command()).role_id
 
-    assert change_role.execute(root.user_id, employee_role_id).role.name == "employee"
+    with pytest.raises(AdminDemotionNotAllowedError) as error:
+        change_role.execute(root.user_id, employee_role_id)
+
+    assert str(error.value) == (
+        "An admin's role can only be changed with the server command line"
+    )
+    assert users.get_by_id(root.user_id).role == admin_role
 
 
-def test_keeping_the_last_admin_as_admin_is_allowed(register, change_role, admin_role):
+def test_the_server_command_demotes_an_admin_while_another_admin_remains(
+    register, users, admin_role
+):
+    root = register.execute(command(name="root", image=b"root-face", role_name="admin"))
+    register.execute(command(name="ops", image=b"ops-face", role_name="admin"))
+    employee_role_id = register.execute(command()).role_id
+    server = ChangeUserRole(users, users.roles, can_demote_admins=True)
+
+    assert server.execute(root.user_id, employee_role_id).role.name == "employee"
+
+
+def test_the_server_command_never_demotes_the_last_admin(register, users, admin_role):
+    root = register.execute(command(name="root", image=b"root-face", role_name="admin"))
+    employee_role_id = register.execute(command()).role_id
+    server = ChangeUserRole(users, users.roles, can_demote_admins=True)
+
+    with pytest.raises(LastAdminRoleError) as error:
+        server.execute(root.user_id, employee_role_id)
+
+    assert str(error.value) == "The last admin cannot lose the admin role"
+    assert users.get_by_id(root.user_id).role == admin_role
+
+
+def test_keeping_an_admin_as_admin_is_allowed(register, change_role, admin_role):
     root = register.execute(command(name="root", image=b"root-face", role_name="admin"))
 
     assert change_role.execute(root.user_id, admin_role.id).role == admin_role
