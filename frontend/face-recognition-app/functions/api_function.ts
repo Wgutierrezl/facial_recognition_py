@@ -29,3 +29,16 @@ api.interceptors.request.use(
 
 
 export default api;
+
+// Reads the backend error message from `{"detail": ...}`.
+// FastAPI request-validation errors (422) send `detail` as a list of objects.
+export function getErrorMessage(error: any, fallback: string): string {
+  const detail = error?.response?.data?.detail;
+  if (typeof detail === 'string' && detail.length > 0) {
+    return detail;
+  }
+  if (Array.isArray(detail) && detail.length > 0) {
+    return detail.map((item: any) => item?.msg ?? String(item)).join(', ');
+  }
+  return error?.message || fallback;
+}

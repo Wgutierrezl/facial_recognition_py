@@ -112,7 +112,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       if (!session) return null;
 
       await StorageService.saveToken(session.token);
-      await StorageService.saveRole(session.rol);
+      await StorageService.saveRole(session.role);
       await StorageService.saveUserId(session.user_id);
 
       const profile = await GetProfile();
@@ -137,7 +137,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       if (!response) return null;
 
       await StorageService.saveToken(response.token);
-      await StorageService.saveRole(response.rol);
+      await StorageService.saveRole(response.role);
 
       const profile = await GetProfile();
       if (profile) {
