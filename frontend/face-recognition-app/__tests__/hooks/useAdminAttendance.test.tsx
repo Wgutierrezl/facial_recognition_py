@@ -69,3 +69,18 @@ it('exports the report with the active filters', async () => {
     end_date: undefined,
   });
 });
+
+it('a period sets both date filters and clearing it removes them', async () => {
+  const { result } = renderHook(() => useAdminAttendance());
+  await waitFor(() => expect(result.current.attendances).toHaveLength(2));
+
+  act(() => result.current.setPeriod('month'));
+  expect(result.current.period).toBe('month');
+  expect(result.current.filters.startDate).toMatch(/^\d{4}-\d{2}-01$/);
+  expect(result.current.filters.endDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+  act(() => result.current.setPeriod(undefined));
+  expect(result.current.period).toBeUndefined();
+  expect(result.current.filters.startDate).toBeUndefined();
+  expect(result.current.filters.endDate).toBeUndefined();
+});

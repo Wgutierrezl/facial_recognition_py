@@ -1,146 +1,145 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Download } from 'lucide-react-native';
 import { colors, radius, spacing } from '@/constants/theme';
-import { card } from '@/styles/common';
+import { shadows } from '@/styles/common';
 import { AttendanceResponse } from '@/functions/models/attendance';
+import { dateKey, shortTime } from '@/utils/attendance';
 import { formatDate } from '@/utils/date';
 import Badge from '../ui/Badge';
+import UserAvatar from '../ui/UserAvatar';
 
 interface AttendanceListProps {
   attendances: AttendanceResponse[];
+  // Downloads the Excel report of the filtered attendances.
+  onExport: () => void;
 }
 
-// Up to two initials of a name, e.g. "Ana María Gómez" -> "AM".
-const initials = (name: string) =>
-  name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join('');
+// "Entrada 07:58 · HQ" while in shift, "07:30 – 12:05 · HQ" once finished;
+// days other than today start with the date.
+function subtitle(attendance: AttendanceResponse, today: string): string {
+  const times = attendance.exit_time
+    ? `${shortTime(attendance.entry_time)} – ${shortTime(attendance.exit_time)}`
+    : `Entrada ${shortTime(attendance.entry_time)}`;
+  const line = `${times} · ${attendance.place.name}`;
+  const day = String(attendance.work_date).split('T')[0];
+  return day === today ? line : `${formatDate(day)} · ${line}`;
+}
 
-// One attendance of the admin list: employee, place, date, times, status and hours.
-const AttendanceRow: React.FC<{ attendance: AttendanceResponse }> = ({ attendance }) => {
+// One attendance: photo, employee, times and place, status chip.
+const AttendanceRow: React.FC<{ attendance: AttendanceResponse; today: string }> = ({ attendance, today }) => {
   const finished = Boolean(attendance.exit_time);
   return (
     <View style={styles.row}>
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{initials(attendance.user.name)}</Text>
-      </View>
-
+      <UserAvatar userId={attendance.user.user_id} name={attendance.user.name} size={40} />
       <View style={styles.body}>
-        <View style={styles.topLine}>
-          <Text style={styles.name} numberOfLines={1}>{attendance.user.name}</Text>
-          <Badge label={finished ? 'Completo' : 'En turno'} tone={finished ? 'success' : 'warning'} />
-        </View>
-        <Text style={styles.muted}>{attendance.user.area.name}</Text>
-        <Text style={styles.muted}>
-          {attendance.place.name} · {formatDate(attendance.work_date)}
+        <Text style={styles.name} numberOfLines={1}>
+          {attendance.user.name}
         </Text>
-
-        <View style={styles.times}>
-          <Text style={styles.muted}>
-            Entrada <Text style={styles.time}>{attendance.entry_time}</Text>
-          </Text>
-          <Text style={styles.muted}>
-            Salida <Text style={styles.time}>{attendance.exit_time || '-'}</Text>
-          </Text>
-          {attendance.total_hours ? (
-            <Text style={styles.hours}>{attendance.total_hours.toFixed(2)}h</Text>
-          ) : null}
-        </View>
+        <Text style={styles.muted} numberOfLines={1}>
+          {subtitle(attendance, today)}
+        </Text>
       </View>
+      <Badge label={finished ? 'Completo' : 'En turno'} tone={finished ? 'success' : 'warning'} />
     </View>
   );
 };
 
-// Filtered attendances of every employee, one white card per record.
-const AttendanceList: React.FC<AttendanceListProps> = ({ attendances }) => (
-  <View style={styles.section}>
-    <Text style={styles.sectionTitle}>Registros de Asistencia ({attendances.length})</Text>
-
-    {attendances.length === 0 ? (
-      <View style={styles.empty}>
-        <Text style={styles.emptyText}>No hay registros para mostrar</Text>
+// Filtered attendances of every employee, with the Excel export in the section header.
+const AttendanceList: React.FC<AttendanceListProps> = ({ attendances, onExport }) => {
+  const today = dateKey(new Date());
+  return (
+    <View style={styles.section}>
+      <View style={styles.header}>
+        <Text style={styles.title}>
+          Asistencias <Text style={styles.count}>({attendances.length})</Text>
+        </Text>
+        <TouchableOpacity
+          onPress={onExport}
+          accessibilityRole="button"
+          accessibilityLabel="Exportar reporte Excel"
+          style={styles.exportButton}
+        >
+          <Download size={16} color={colors.primaryDark} />
+          <Text style={styles.exportText}>Exportar</Text>
+        </TouchableOpacity>
       </View>
-    ) : (
-      attendances.map((attendance, index) => (
-        <AttendanceRow key={attendance.id || `attendance-${index}`} attendance={attendance} />
-      ))
-    )}
-  </View>
-);
+
+      {attendances.length === 0 ? (
+        <View style={styles.empty}>
+          <Text style={styles.emptyText}>No hay registros para mostrar</Text>
+        </View>
+      ) : (
+        attendances.map((attendance, index) => (
+          <AttendanceRow key={attendance.id || `attendance-${index}`} attendance={attendance} today={today} />
+        ))
+      )}
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   section: {
-    gap: spacing.md,
-    marginBottom: spacing.xl,
+    gap: 10,
+    marginBottom: spacing.lg,
   },
-  sectionTitle: {
-    fontSize: 17,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  title: {
+    fontSize: 16,
     fontWeight: '700',
     color: colors.text,
   },
-  row: {
-    ...card,
+  count: {
+    fontWeight: '500',
+    color: colors.textMuted,
+  },
+  exportButton: {
+    minHeight: 36,
     flexDirection: 'row',
-    gap: spacing.md,
-    padding: spacing.lg,
-  },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.primarySoft,
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
   },
-  avatarText: {
-    color: colors.primaryDark,
+  exportText: {
+    fontSize: 13,
     fontWeight: '700',
-    fontSize: 15,
+    color: colors.primaryDark,
+  },
+  row: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    ...shadows.sm,
   },
   body: {
     flex: 1,
     gap: 2,
   },
-  topLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
   name: {
-    flexShrink: 1,
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  muted: {
-    fontSize: 13,
-    color: colors.textMuted,
-  },
-  times: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginTop: spacing.sm,
-  },
-  time: {
+    fontSize: 14,
     fontWeight: '600',
     color: colors.text,
   },
-  hours: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.primaryDark,
+  muted: {
+    fontSize: 12,
+    color: colors.textMuted,
   },
   empty: {
-    ...card,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
     alignItems: 'center',
     paddingVertical: spacing.xxl,
-    borderRadius: radius.lg,
+    ...shadows.sm,
   },
   emptyText: {
     fontSize: 14,

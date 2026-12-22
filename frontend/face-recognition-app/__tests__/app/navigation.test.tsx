@@ -56,6 +56,7 @@ const routes = {
   'employee/verify': require('@/app/employee/verify'),
   'admin/_layout': require('@/app/admin/_layout'),
   'admin/index': require('@/app/admin/index'),
+  'admin/employees': require('@/app/admin/employees'),
 };
 
 function signInAs(user: any) {
@@ -111,7 +112,7 @@ it('lands an employee on /employee and replaces login in the history', async () 
   const app = await login(employee);
 
   await waitFor(() => expect(app.getPathname()).toBe('/employee'));
-  expect(screen.getByText('Marcar Entrada')).toBeTruthy();
+  expect(screen.getByText('Marcar entrada')).toBeTruthy();
   expect(StorageService.saveRole).toHaveBeenCalledWith('employee');
   expect(screen.queryByText('Iniciar Sesión')).toBeNull();
   expect(require('expo-router').router.canGoBack()).toBe(false);
@@ -121,8 +122,23 @@ it('lands an admin on /admin', async () => {
   const app = await login(admin);
 
   await waitFor(() => expect(app.getPathname()).toBe('/admin'));
-  expect(screen.getByText('Admin')).toBeTruthy();
-  expect(screen.queryByText('Marcar Entrada')).toBeNull();
+  expect(screen.getByText('Hola, Admin')).toBeTruthy();
+  expect(screen.queryByText('Marcar entrada')).toBeNull();
+});
+
+it('the "Empleados" KPI opens the registered employees and goes back to the panel', async () => {
+  mocked(users.GetAllUsers).mockResolvedValue([employee, admin]);
+  const app = await login(admin);
+  await waitFor(() => expect(app.getPathname()).toBe('/admin'));
+
+  fireEvent.press(screen.getByRole('button', { name: 'Ver empleados' }));
+
+  await waitFor(() => expect(app.getPathname()).toBe('/admin/employees'));
+  await waitFor(() => expect(screen.getByText('ana@example.com')).toBeTruthy());
+  expect(screen.queryByText('Admin')).toBeNull();
+
+  fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await waitFor(() => expect(app.getPathname()).toBe('/admin'));
 });
 
 it('keeps an employee out of the admin dashboard', async () => {
@@ -142,7 +158,7 @@ it('check-in passes the chosen place to verification and returns to the dashboar
   const app = await login(employee);
   await waitFor(() => expect(app.getPathname()).toBe('/employee'));
 
-  fireEvent.press(screen.getByText('Marcar Entrada'));
+  fireEvent.press(screen.getByText('Marcar entrada'));
   await waitFor(() => expect(app.getPathname()).toBe('/employee/site'));
   fireEvent.press(screen.getByText('Branch North'));
   fireEvent.press(screen.getByText('Continuar'));
@@ -184,9 +200,9 @@ it('check-out verifies the face and returns to the dashboard', async () => {
   mocked(attendance.GetActualAttendance).mockResolvedValue({ id: 1, exit_time: null } as any);
   mocked(attendance.RegisterExit).mockResolvedValue({ id: 1 } as any);
   const app = await login(employee);
-  await waitFor(() => expect(screen.getByText('Marcar Salida')).toBeTruthy());
+  await waitFor(() => expect(screen.getByText('Marcar salida')).toBeTruthy());
 
-  fireEvent.press(screen.getByText('Marcar Salida'));
+  fireEvent.press(screen.getByText('Marcar salida'));
   await waitFor(() => expect(app.getPathname()).toBe('/employee/verify'));
   expect(app.getSearchParams()).toEqual({ action: 'salida' });
 
@@ -202,12 +218,12 @@ it('cancelling site selection or verification returns to the dashboard', async (
   const app = await login(employee);
   await waitFor(() => expect(app.getPathname()).toBe('/employee'));
 
-  fireEvent.press(screen.getByText('Marcar Entrada'));
+  fireEvent.press(screen.getByText('Marcar entrada'));
   await waitFor(() => expect(app.getPathname()).toBe('/employee/site'));
   fireEvent.press(screen.getByText('Cancelar'));
   await waitFor(() => expect(app.getPathname()).toBe('/employee'));
 
-  fireEvent.press(screen.getByText('Marcar Entrada'));
+  fireEvent.press(screen.getByText('Marcar entrada'));
   await waitFor(() => expect(app.getPathname()).toBe('/employee/site'));
   fireEvent.press(screen.getByText('HQ'));
   fireEvent.press(screen.getByText('Continuar'));
@@ -221,9 +237,9 @@ it('history opens from the dashboard and goes back to it', async () => {
   const app = await login(employee);
   await waitFor(() => expect(app.getPathname()).toBe('/employee'));
 
-  fireEvent.press(screen.getByText('Mi Historial'));
+  fireEvent.press(screen.getByText('Ver historial'));
   await waitFor(() => expect(app.getPathname()).toBe('/employee/history'));
-  fireEvent.press(screen.getByText('Volver al Dashboard'));
+  fireEvent.press(screen.getByLabelText('Volver al inicio'));
   await waitFor(() => expect(app.getPathname()).toBe('/employee'));
 });
 

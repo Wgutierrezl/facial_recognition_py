@@ -104,3 +104,51 @@ export function attendanceStats(attendances: AttendanceResponse[], now: Date = n
     totalRecords: attendances.length,
   };
 }
+
+export type Period = 'today' | 'week' | 'month';
+
+// Local calendar day as `YYYY-MM-DD`, the format of `work_date`.
+export function dateKey(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+// Inclusive date range of a period chip: today, the week from Sunday, or the calendar month.
+export function periodRange(period: Period, now: Date = new Date()): { startDate: string; endDate: string } {
+  if (period === 'week') {
+    const start = weekStart(now);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    return { startDate: dateKey(start), endDate: dateKey(end) };
+  }
+  if (period === 'month') {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    return { startDate: dateKey(start), endDate: dateKey(end) };
+  }
+  const today = dateKey(now);
+  return { startDate: today, endDate: today };
+}
+
+// "07:58:12" -> "07:58".
+export function shortTime(time: string): string {
+  return time.slice(0, 5);
+}
+
+export interface TodayStats {
+  attendances: number;
+  // Attendances of today without an exit yet.
+  inShift: number;
+  hours: string;
+}
+
+// Figures of today shown on the admin KPIs, with one decimal for the hours.
+export function todayStats(attendances: AttendanceResponse[], now: Date = new Date()): TodayStats {
+  const today = dateKey(now);
+  const ofToday = attendances.filter((att) => String(att.work_date).split('T')[0] === today);
+  return {
+    attendances: ofToday.length,
+    inShift: ofToday.filter((att) => !att.exit_time).length,
+    hours: sumHours(ofToday).toFixed(1),
+  };
+}

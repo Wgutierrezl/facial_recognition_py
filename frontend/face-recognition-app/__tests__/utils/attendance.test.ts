@@ -1,5 +1,9 @@
 import {
   attendanceStats,
+  dateKey,
+  periodRange,
+  shortTime,
+  todayStats,
   filterAttendances,
   filterHistory,
   sortByDateDesc,
@@ -106,5 +110,43 @@ describe('attendanceStats', () => {
       thisMonthHours: '15.8',
       totalRecords: 4,
     });
+  });
+});
+
+describe('dateKey', () => {
+  it('formats the local calendar day as YYYY-MM-DD', () => {
+    expect(dateKey(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
+  });
+});
+
+describe('periodRange', () => {
+  it('covers only today for "today"', () => {
+    expect(periodRange('today', now)).toEqual({ startDate: '2026-12-23', endDate: '2026-12-23' });
+  });
+
+  it('covers Sunday to Saturday for "week"', () => {
+    expect(periodRange('week', now)).toEqual({ startDate: '2026-12-20', endDate: '2026-12-26' });
+  });
+
+  it('covers the whole calendar month for "month"', () => {
+    expect(periodRange('month', now)).toEqual({ startDate: '2026-12-01', endDate: '2026-12-31' });
+  });
+});
+
+describe('shortTime', () => {
+  it('drops the seconds of a HH:MM:SS time', () => {
+    expect(shortTime('07:58:12')).toBe('07:58');
+    expect(shortTime('07:58')).toBe('07:58');
+  });
+});
+
+describe('todayStats', () => {
+  it('counts today attendances, the ones still open and today hours', () => {
+    const list = [
+      attendance(1, '2026-12-23', 4.5),
+      attendance(2, '2026-12-23', null),
+      attendance(3, '2026-12-22', 8),
+    ];
+    expect(todayStats(list, now)).toEqual({ attendances: 2, inShift: 1, hours: '4.5' });
   });
 });

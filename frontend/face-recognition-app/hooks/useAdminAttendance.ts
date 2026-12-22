@@ -4,7 +4,14 @@ import { useAdminContext } from '@/components/context/AdminContext';
 import { useAuthContext } from '@/components/context/AuthContext';
 import { useAttendanceContext } from '@/components/context/AttendanceContext';
 import { AttendanceFilter, AttendanceResponse } from '@/functions/models/attendance';
-import { AdminAttendanceFilters, attendanceStats, filterAttendances } from '@/utils/attendance';
+import {
+  AdminAttendanceFilters,
+  attendanceStats,
+  filterAttendances,
+  Period,
+  periodRange,
+  todayStats as computeTodayStats,
+} from '@/utils/attendance';
 
 // Attendance data of the admin panel: loads every attendance and the users once,
 // applies the panel filters and exports the filtered report.
@@ -35,12 +42,37 @@ export function useAdminAttendance() {
 
   const stats = useMemo(() => attendanceStats(attendances), [attendances]);
 
+  // Today figures follow the place, area and employee filters but not the dates.
+  const todayStats = useMemo(
+    () =>
+      computeTodayStats(
+        filterAttendances(allAttendances, { placeId: filters.placeId, areaId: filters.areaId, userId: filters.userId })
+      ),
+    [allAttendances, filters.placeId, filters.areaId, filters.userId]
+  );
+
+  // The period chip whose range matches the date filters, if any.
+  const period = useMemo<Period | undefined>(
+    () =>
+      (['today', 'week', 'month'] as Period[]).find((candidate) => {
+        const range = periodRange(candidate);
+        return range.startDate === filters.startDate && range.endDate === filters.endDate;
+      }),
+    [filters.startDate, filters.endDate]
+  );
+
   const setFilter = useCallback(
     <K extends keyof AdminAttendanceFilters>(key: K, value: AdminAttendanceFilters[K]) => {
       setFilters((current) => ({ ...current, [key]: value }));
     },
     []
   );
+
+  // Sets the date filters to a period; `undefined` clears them.
+  const setPeriod = useCallback((next: Period | undefined) => {
+    const range = next ? periodRange(next) : { startDate: undefined, endDate: undefined };
+    setFilters((current) => ({ ...current, ...range }));
+  }, []);
 
   const exportReport = async () => {
     const reportFilters: AttendanceFilter = {
@@ -56,5 +88,5 @@ export function useAdminAttendance() {
     Alert.alert('Exportar', 'Exportando registros filtrados a Excel/CSV...');
   };
 
-  return { employees, filters, setFilter, attendances, stats, exportReport };
+  return { employees, filters, setFilter, period, setPeriod, attendances, stats, todayStats, exportReport };
 }
