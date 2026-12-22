@@ -17,10 +17,7 @@ Construida con React Native vía Expo SDK 54 y expo-router para el enrutamiento 
 | expo-secure-store | — | Almacenamiento seguro del JWT, rol y userId |
 | axios | — | Cliente HTTP con interceptor de JWT (Bearer automático) |
 | TypeScript | — | Lenguaje principal |
-| @react-navigation/bottom-tabs | — | Navegación por tabs |
 | lucide-react-native | — | Iconografía |
-
-> `tailwind.config.js` está presente en el proyecto pero NativeWind no está instalado ni configurado — es configuración muerta de un intento anterior.
 
 ---
 

@@ -21,7 +21,7 @@ Checks: `npm test` (Jest, added in T10), `npm run typecheck`, `npm run lint` (0 
 - [ ] T5 (S1, inline): unified API layer (error helper, image FormData helper, typed models).
 - [ ] T6 (S1 S5, delegated: context backstop): split AdminDashboard, RegisterScreen, FacialVerification.
 - [ ] T7 (S5, delegated: context backstop): expo-router routes instead of `useState` screen switching.
-- [ ] T8 (S5, delegated: context backstop): remove unused npm deps (`lucide-react`, `sweetalert2`, `tailwindcss`, `buffer`); needs `npm install` to refresh the lockfile.
+- [x] T8 (S5, delegated: context backstop): remove unused npm deps (`lucide-react`, `sweetalert2`, `tailwindcss`, `buffer`); needs `npm install` to refresh the lockfile. Commit: see L11.
 - [x] T9 (S3, inline): audit bugs, one commit each (5d18253, e090a2d, 02ce80d, f18e831, 354083c, HEAD): EmployeeDashboard interval never cleared; RegisterScreen reports success without awaiting; addPlace/addArea not awaited and lists never refresh; facial login does not save `userId`; history shows the user's home place instead of the attendance place; FacialVerification shows "registrada correctamente" before the server confirms.
 - [x] T10 (S4, inline): Jest suite (jest-expo, Testing Library) for the API layer, contexts and screens, with one regression test per T9 bug; frontend CI workflow.
 
@@ -37,3 +37,4 @@ Checks: `npm test` (Jest, added in T10), `npm run typecheck`, `npm run lint` (0 
 - L8: T10 done. Dev deps: jest ~29.7, jest-expo ~54.0.18, @testing-library/react-native ^13.3.3, react-test-renderer 19.1.0 (pinned to react 19.1.0; latest needs react ^19.3). The worktree now has its own node_modules. 53 tests in 11 suites, about 4 s. RED proof: each T9 regression test fails on the code before its fix (clock, register, catalog refresh, face-login userId, history place, capture copy). Added `accessibilityLabel` "Agregar sede"/"Agregar área" to the "+" buttons so the tests and screen readers can find them. New `.github/workflows/frontend-ci.yml`: typecheck, lint, test on Node 20. Lint has 1 warning left (AdminDashboard exhaustive-deps, baseline; T6 resolves it).
 - L9 (2026-12-21): "Hagamos ese refacfor completo, como te dije, la idea es dejar el app lo más limpia posible"
 - L10: route: the parent context is past the backstop, so a bounded writer takes T8, T3, T4, T6 (one commit each), then a second writer takes T7, which depends on the new structure.
+- L11: T8 done. Removed `lucide-react`, `sweetalert2`, `tailwindcss`, `buffer`, `expo-image`, `expo-haptics`, `expo-symbols`, `@react-navigation/bottom-tabs` (grep: no imports, not in app.json plugins; expo-router ships its own bottom-tabs) and `tailwind.config.js`. expo stays 54.0.31. tsc clean, lint 0 errors / 1 warning, jest 53/53.
