@@ -46,6 +46,7 @@ from app.application.use_cases.attendance import (
 )
 from app.application.use_cases.bootstrap import BootstrapAdmin
 from app.application.use_cases.catalog import AreaUseCases, PlaceUseCases, RoleUseCases
+from app.application.use_cases.demo_seed import SeedDemoData
 from app.application.use_cases.face_gallery import ResetFaceGallery
 from app.application.use_cases.users import (
     ChangeUserRole,
@@ -191,6 +192,18 @@ class Container:
             SqlAlchemyAreaRepository(session),
             SqlAlchemyPlaceRepository(session),
             self.register_user(session),
+        )
+
+    def seed_demo_data(self, session: Session) -> SeedDemoData:
+        users = SqlAlchemyUserRepository(session)
+        return SeedDemoData(
+            SqlAlchemyRoleRepository(session),
+            SqlAlchemyAreaRepository(session),
+            SqlAlchemyPlaceRepository(session),
+            users,
+            SqlAlchemyAttendanceRepository(session),
+            self.password_hasher,
+            self.clock,
         )
 
     def login_manually(self, session: Session) -> LoginManually:

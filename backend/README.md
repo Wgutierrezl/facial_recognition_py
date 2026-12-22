@@ -27,6 +27,7 @@ app/
 │   └── container.py        # Composition root: wires adapters into use cases
 ├── main.py                 # ASGI entry point (uvicorn app.main:app)
 ├── bootstrap_admin.py      # CLI: create the first admin
+├── seed_demo.py            # CLI: demo data for development
 ├── reset_face_gallery.py   # CLI: delete every registered face
 └── set_user_role.py        # CLI: change a user's role, including demoting an admin
 ```
@@ -184,6 +185,17 @@ python -m app.bootstrap_admin --name "Jane Admin" --email jane@example.com \
 ```
 
 The password comes from `BOOTSTRAP_ADMIN_PASSWORD` or is prompted for; it is never an argument, so it stays out of the shell history. Optional: `--area` (default `Administration`), `--place` (default `Main office`) and `--radius-meters` (default `100`). With Docker Compose, copy the photo into `backend/data/` (mounted at `/app/data`) and run `docker compose run --rm backend python -m app.bootstrap_admin --photo /app/data/jane.jpg ...`. Run `python -m app.bootstrap_admin --help` for every option.
+
+### Demo data
+
+To try the app without registering everyone by hand, fill a development database with demo data:
+
+```bash
+cd backend
+SEED_DEMO_PASSWORD=... python -m app.seed_demo
+```
+
+It adds 3 places, 4 areas, 8 employees (emails ending in `@demo.local`, all with that password) and their attendance for the last 2 working weeks, plus open shifts today. Running it again adds nothing. Demo employees have no face in the gallery and no photo: they log in with the password, and the admin sees their initials. It only runs with `ENVIRONMENT=development`.
 
 ### Changing an admin's role
 
