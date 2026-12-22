@@ -82,7 +82,10 @@ frontend/face-recognition-app/
 │   ├── role_functions.ts
 │   ├── storage.ts               ← Wrapper de expo-secure-store
 │   └── models/                  ← Interfaces TypeScript (user, attendance, area, place, role)
+├── constants/
+│   └── theme.ts                 ← Tokens de color compartidos
 ├── styles/                      ← StyleSheet por pantalla
+│   └── common.ts                ← Bloques compartidos (sombras, tarjetas, header, errores)
 ├── __tests__/                   ← Jest: functions, context, components
 └── hooks/                     ← use-color-scheme
 ```

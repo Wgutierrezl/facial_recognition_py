@@ -3,6 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator 
 import { useAuthContext } from './context/AuthContext';
 import { Camera, UserPlus, ArrowLeft, Check } from 'lucide-react-native';
 import { styles } from '@/styles/RegisterScreenStyles';
+import { colors } from '@/constants/theme';
 import FacialVerification from './FacialVerification';
 import { ImageFile, LogUser, UserCreate } from '@/functions/models/user';
 
@@ -107,13 +108,13 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
             onPress={onBack}
             style={styles.backButton}
           >
-            <ArrowLeft size={20} color="#4B5563" />
+            <ArrowLeft size={20} color={colors.gray600} />
             <Text style={styles.backButtonText}>Volver al login</Text>
           </TouchableOpacity>
 
           <View style={styles.headerSection}>
             <View style={styles.headerIcon}>
-              <UserPlus size={32} color="#2563EB" />
+              <UserPlus size={32} color={colors.blue600} />
             </View>
             <Text style={styles.headerTitle}>Registro de Empleado</Text>
             <Text style={styles.headerSubtitle}>
@@ -123,9 +124,9 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
 
           {/* Mostrar loading mientras se cargan los datos */}
           {contextLoading ? (
-            <View style={{ padding: 40, alignItems: 'center' }}>
-              <ActivityIndicator size="large" color="#2563EB" />
-              <Text style={{ marginTop: 16, color: '#6B7280', fontSize: 14 }}>
+            <View style={styles.loadingBox}>
+              <ActivityIndicator size="large" color={colors.blue600} />
+              <Text style={styles.loadingText}>
                 Cargando datos...
               </Text>
             </View>
@@ -141,7 +142,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
                   onChangeText={(value) => handleChange('name', value)}
                   style={styles.input}
                   placeholder="Juan Pérez"
-                  placeholderTextColor="#9CA3AF"
+                  placeholderTextColor={colors.gray400}
                 />
               </View>
 
@@ -153,7 +154,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
                   onChangeText={(value) => handleChange('email', value)}
                   style={styles.input}
                   placeholder="tu@email.com"
-                  placeholderTextColor="#9CA3AF"
+                  placeholderTextColor={colors.gray400}
                   keyboardType="email-address"
                   autoCapitalize="none"
                 />
@@ -169,7 +170,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
                   onChangeText={(value) => handleChange('password', value)}
                   style={styles.input}
                   placeholder="••••••"
-                  placeholderTextColor="#9CA3AF"
+                  placeholderTextColor={colors.gray400}
                   secureTextEntry
                 />
               </View>
@@ -205,7 +206,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
                       ))
                     ) : (
                       <View style={styles.dropdownItem}>
-                        <Text style={[styles.dropdownItemText, { color: '#9CA3AF' }]}>
+                        <Text style={[styles.dropdownItemText, styles.dropdownItemTextMuted]}>
                           No hay áreas disponibles
                         </Text>
                       </View>
@@ -245,7 +246,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
                       ))
                     ) : (
                       <View style={styles.dropdownItem}>
-                        <Text style={[styles.dropdownItemText, { color: '#9CA3AF' }]}>
+                        <Text style={[styles.dropdownItemText, styles.dropdownItemTextMuted]}>
                           No hay sedes disponibles
                         </Text>
                       </View>
@@ -257,7 +258,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
               {/* Captura Facial */}
               <View style={[styles.formGroup, styles.facialContainer]}>
                 <View style={styles.facialIconBox}>
-                  <Camera size={48} color="#9CA3AF" />
+                  <Camera size={48} color={colors.gray400} />
                 </View>
                 <Text style={styles.facialTitle}>
                   Captura Facial Obligatoria *
@@ -275,7 +276,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
                 ) : (
                   <View style={styles.capturedContainer}>
                     <View style={styles.capturedIconBox}>
-                      <Check size={32} color="#16A34A" />
+                      <Check size={32} color={colors.green600} />
                     </View>
                     <Text style={styles.capturedText}>
                       Rostro Capturado
@@ -288,10 +289,10 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
               <TouchableOpacity
                 onPress={handleSubmit}
                 disabled={submitting}
-                style={[styles.submitButton, submitting && { opacity: 0.6 }]}
+                style={[styles.submitButton, submitting && styles.submitButtonDisabled]}
               >
                 {submitting ? (
-                  <ActivityIndicator color="#FFFFFF" />
+                  <ActivityIndicator color={colors.white} />
                 ) : (
                   <Text style={styles.submitButtonText}>Registrarse</Text>
                 )}

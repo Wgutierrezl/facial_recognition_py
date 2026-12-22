@@ -19,6 +19,7 @@ import {
   TrendingUp,
 } from 'lucide-react-native';
 import { styles } from '@/styles/AdminDashboardStyles';
+import { colors } from '@/constants/theme';
 import { AttendanceFilter, AttendanceResponse } from '@/functions/models/attendance';
 
 interface AdminDashboardProps {
@@ -214,7 +215,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
             onPress={onLogout}
             style={styles.logoutButton}
           >
-            <LogOut size={20} color="#374151" />
+            <LogOut size={20} color={colors.gray700} />
           </TouchableOpacity>
         </View>
       </View>
@@ -233,10 +234,10 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
         <View style={styles.statsContainer}>
           <View style={styles.statCard}>
             <View style={styles.statCardHeader}>
-              <View style={[styles.statIconBox, { backgroundColor: '#dbeafe' }]}>
-                <Users size={24} color="#2563EB" />
+              <View style={[styles.statIconBox, { backgroundColor: colors.blue100 }]}>
+                <Users size={24} color={colors.blue600} />
               </View>
-              <TrendingUp size={20} color="#10B981" />
+              <TrendingUp size={20} color={colors.emerald500} />
             </View>
             <Text style={styles.statLabel}>Empleados</Text>
             <Text style={styles.statValue}>{employees.length}</Text>
@@ -244,8 +245,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
 
           <View style={styles.statCard}>
             <View style={styles.statCardHeader}>
-              <View style={[styles.statIconBox, { backgroundColor: '#dcfce7' }]}>
-                <Clock size={24} color="#16A34A" />
+              <View style={[styles.statIconBox, { backgroundColor: colors.green100 }]}>
+                <Clock size={24} color={colors.green600} />
               </View>
             </View>
             <Text style={styles.statLabel}>Horas Esta Semana</Text>
@@ -254,8 +255,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
 
           <View style={styles.statCard}>
             <View style={styles.statCardHeader}>
-              <View style={[styles.statIconBox, { backgroundColor: '#f3e8ff' }]}>
-                <Calendar size={24} color="#9333EA" />
+              <View style={[styles.statIconBox, { backgroundColor: colors.purple100 }]}>
+                <Calendar size={24} color={colors.purple600} />
               </View>
             </View>
             <Text style={styles.statLabel}>Horas Este Mes</Text>
@@ -264,8 +265,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
 
           <View style={styles.statCard}>
             <View style={styles.statCardHeader}>
-              <View style={[styles.statIconBox, { backgroundColor: '#fed7aa' }]}>
-                <Building2 size={24} color="#EA580C" />
+              <View style={[styles.statIconBox, { backgroundColor: colors.orange200 }]}>
+                <Building2 size={24} color={colors.orange600} />
               </View>
             </View>
             <Text style={styles.statLabel}>Total Registros</Text>
@@ -277,7 +278,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
         <View style={styles.managementCard}>
           <View style={styles.managementCardHeader}>
             <View style={styles.managementCardTitleContainer}>
-              <Building2 size={20} color="#4B5563" />
+              <Building2 size={20} color={colors.gray600} />
               <Text style={styles.managementCardTitle}>Sedes</Text>
             </View>
             <TouchableOpacity
@@ -285,7 +286,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
               accessibilityLabel="Agregar sede"
               style={styles.addIconButton}
             >
-              <Plus size={20} color="#2563EB" />
+              <Plus size={20} color={colors.blue600} />
             </TouchableOpacity>
           </View>
           <View style={styles.itemsContainer}>
@@ -301,7 +302,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
                 value={newPlaceName}
                 onChangeText={setNewPlaceName}
                 placeholder="Nombre de la sede"
-                placeholderTextColor="#9CA3AF"
+                placeholderTextColor={colors.gray400}
                 style={styles.formInput}
               />
               <View style={styles.formButtonsRow}>
@@ -329,7 +330,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
         <View style={styles.managementCard}>
           <View style={styles.managementCardHeader}>
             <View style={styles.managementCardTitleContainer}>
-              <Briefcase size={20} color="#4B5563" />
+              <Briefcase size={20} color={colors.gray600} />
               <Text style={styles.managementCardTitle}>Áreas</Text>
             </View>
             <TouchableOpacity
@@ -337,7 +338,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
               accessibilityLabel="Agregar área"
               style={styles.addIconButton}
             >
-              <Plus size={20} color="#2563EB" />
+              <Plus size={20} color={colors.blue600} />
             </TouchableOpacity>
           </View>
           <View style={styles.itemsContainer}>
@@ -353,7 +354,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
                 value={newAreaName}
                 onChangeText={setNewAreaName}
                 placeholder="Nombre del área"
-                placeholderTextColor="#9CA3AF"
+                placeholderTextColor={colors.gray400}
                 style={styles.formInput}
               />
               <View style={styles.formButtonsRow}>
@@ -380,7 +381,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
         {/* Filtros */}
         <View style={styles.filterCard}>
           <View style={styles.filterHeader}>
-            <Filter size={20} color="#4B5563" />
+            <Filter size={20} color={colors.gray600} />
             <Text style={styles.filterTitle}>Filtros Avanzados</Text>
           </View>
 
@@ -515,7 +516,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
                 value={filterDateStart}
                 onChangeText={setFilterDateStart}
                 placeholder="YYYY-MM-DD"
-                placeholderTextColor="#9CA3AF"
+                placeholderTextColor={colors.gray400}
                 style={styles.filterDateInput}
               />
             </View>
@@ -526,7 +527,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
                 value={filterDateEnd}
                 onChangeText={setFilterDateEnd}
                 placeholder="YYYY-MM-DD"
-                placeholderTextColor="#9CA3AF"
+                placeholderTextColor={colors.gray400}
                 style={styles.filterDateInput}
               />
             </View>
@@ -535,7 +536,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
               onPress={handleExport}
               style={styles.filterExportButton}
             >
-              <Download size={20} color="#FFFFFF" />
+              <Download size={20} color={colors.white} />
               <Text style={styles.filterExportButtonText}>Exportar</Text>
             </TouchableOpacity>
           </View>

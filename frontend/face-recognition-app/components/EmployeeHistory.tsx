@@ -3,6 +3,7 @@ import { View, Text, ScrollView, TouchableOpacity, FlatList, TextInput } from 'r
 import { useAttendanceContext } from './context/AttendanceContext';
 import { ArrowLeft, Calendar, Clock, MapPin, Filter } from 'lucide-react-native';
 import { styles } from '@/styles/EmployeeHistoryStyles';
+import { colors } from '@/constants/theme';
 import { UserResponse } from '@/functions/models/user';
 
 interface EmployeeHistoryProps {
@@ -74,7 +75,7 @@ const EmployeeHistory: React.FC<EmployeeHistoryProps> = ({ user, onBack }) => {
             onPress={onBack}
             style={styles.backButton}
           >
-            <ArrowLeft size={20} color="#4B5563" />
+            <ArrowLeft size={20} color={colors.gray600} />
             <Text style={styles.backButtonText}>Volver al Dashboard</Text>
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Mi Historial de Asistencia</Text>
@@ -94,8 +95,8 @@ const EmployeeHistory: React.FC<EmployeeHistoryProps> = ({ user, onBack }) => {
                 <Text style={styles.statLabel}>Total Registros</Text>
                 <Text style={styles.statValue}>{filteredAttendances.length}</Text>
               </View>
-              <View style={[styles.statIcon, { backgroundColor: '#dbeafe' }]}>
-                <Calendar size={24} color="#2563EB" />
+              <View style={[styles.statIcon, { backgroundColor: colors.blue100 }]}>
+                <Calendar size={24} color={colors.blue600} />
               </View>
             </View>
           </View>
@@ -106,8 +107,8 @@ const EmployeeHistory: React.FC<EmployeeHistoryProps> = ({ user, onBack }) => {
                 <Text style={styles.statLabel}>Horas Trabajadas</Text>
                 <Text style={styles.statValue}>{totalHours.toFixed(1)}h</Text>
               </View>
-              <View style={[styles.statIcon, { backgroundColor: '#dcfce7' }]}>
-                <Clock size={24} color="#16A34A" />
+              <View style={[styles.statIcon, { backgroundColor: colors.green100 }]}>
+                <Clock size={24} color={colors.green600} />
               </View>
             </View>
           </View>
@@ -116,10 +117,10 @@ const EmployeeHistory: React.FC<EmployeeHistoryProps> = ({ user, onBack }) => {
             <View style={styles.statCardContent}>
               <View style={styles.statInfo}>
                 <Text style={styles.statLabel}>Sede Principal</Text>
-                <Text style={[styles.statValue, { fontSize: 16 }]}>{user.place.name}</Text>
+                <Text style={[styles.statValue, styles.statValueSmall]}>{user.place.name}</Text>
               </View>
-              <View style={[styles.statIcon, { backgroundColor: '#f3e8ff' }]}>
-                <MapPin size={24} color="#9333EA" />
+              <View style={[styles.statIcon, { backgroundColor: colors.purple100 }]}>
+                <MapPin size={24} color={colors.purple600} />
               </View>
             </View>
           </View>
@@ -127,9 +128,9 @@ const EmployeeHistory: React.FC<EmployeeHistoryProps> = ({ user, onBack }) => {
 
         {/* Filtros */}
         <View style={styles.filterSection}>
-          <View style={[styles.filterTitle, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
-            <Filter size={20} color="#4B5563" />
-            <Text style={{ fontSize: 16, fontWeight: '600', color: '#111827' }}>Filtros</Text>
+          <View style={styles.filterTitle}>
+            <Filter size={20} color={colors.gray600} />
+            <Text style={styles.filterTitleText}>Filtros</Text>
           </View>
 
           <View style={styles.filterButtonsContainer}>
@@ -194,7 +195,7 @@ const EmployeeHistory: React.FC<EmployeeHistoryProps> = ({ user, onBack }) => {
                   onChangeText={setStartDate}
                   style={styles.dateInput}
                   placeholder="YYYY-MM-DD"
-                  placeholderTextColor="#9CA3AF"
+                  placeholderTextColor={colors.gray400}
                 />
               </View>
               <View style={styles.dateInputGroup}>
@@ -204,7 +205,7 @@ const EmployeeHistory: React.FC<EmployeeHistoryProps> = ({ user, onBack }) => {
                   onChangeText={setEndDate}
                   style={styles.dateInput}
                   placeholder="YYYY-MM-DD"
-                  placeholderTextColor="#9CA3AF"
+                  placeholderTextColor={colors.gray400}
                 />
               </View>
             </View>
@@ -224,13 +225,13 @@ const EmployeeHistory: React.FC<EmployeeHistoryProps> = ({ user, onBack }) => {
                 <View
                   style={[
                     styles.tableRow,
-                    index === filteredAttendances.length - 1 && { borderBottomWidth: 0 },
+                    index === filteredAttendances.length - 1 && styles.tableRowLast,
                   ]}
                 >
                   {/* Fecha */}
                   <View style={styles.tableCell}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Calendar size={16} color="#9CA3AF" />
+                    <View style={styles.cellIconRow}>
+                      <Calendar size={16} color={colors.gray400} />
                       <Text style={styles.cellValue}>
                         {formatDate(item.work_date.toString())}
                       </Text>
@@ -239,14 +240,14 @@ const EmployeeHistory: React.FC<EmployeeHistoryProps> = ({ user, onBack }) => {
 
                   {/* Sede */}
                   <View style={styles.tableCell}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <MapPin size={16} color="#9CA3AF" />
+                    <View style={styles.cellIconRow}>
+                      <MapPin size={16} color={colors.gray400} />
                       <Text style={styles.cellValue}>{item.place.name}</Text>
                     </View>
                   </View>
 
                   {/* Horarios */}
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <View style={styles.timesRow}>
                     <View>
                       <Text style={styles.cellLabel}>Entrada</Text>
                       <Text style={styles.cellValue}>{item.entry_time}</Text>

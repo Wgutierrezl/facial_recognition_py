@@ -13,6 +13,7 @@ import {
 } from 'expo-camera';
 import { CheckCircle, XCircle } from 'lucide-react-native';
 import { styles } from '@/styles/FacialVerificationStyles';
+import { colors } from '@/constants/theme';
 import { LogUser } from '@/functions/models/user';
 
 interface FacialVerificationProps {
@@ -98,8 +99,8 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
       <Modal visible transparent animationType="fade">
         <View style={styles.overlay}>
           <View style={styles.container}>
-            <ActivityIndicator size="large" color="#60A5FA" />
-            <Text style={{ color: 'white', marginTop: 10 }}>
+            <ActivityIndicator size="large" color={colors.blue400} />
+            <Text style={styles.statusText}>
               Cargando cámara...
             </Text>
           </View>
@@ -114,7 +115,7 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
       <Modal visible transparent animationType="fade">
         <View style={styles.overlay}>
           <View style={styles.container}>
-            <Text style={{ color: 'white', marginBottom: 20, textAlign: 'center', fontSize: 16 }}>
+            <Text style={styles.permissionText}>
               Se requiere acceso a la cámara
             </Text>
 
@@ -127,7 +128,7 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
 
             <TouchableOpacity 
               onPress={onCancel} 
-              style={[styles.cancelButton, { marginTop: 12 }]}
+              style={[styles.cancelButton, styles.permissionCancelButton]}
             >
               <Text style={styles.cancelButtonText}>Cancelar</Text>
             </TouchableOpacity>
@@ -145,7 +146,7 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
           {/* Mantener la cámara SIEMPRE montada - solo ocultar visualmente */}
           <View style={[
             styles.cameraWrapper,
-            state !== 'scanning' && { position: 'absolute', opacity: 0, pointerEvents: 'none' }
+            state !== 'scanning' && styles.cameraHidden
           ]}>
             <View style={styles.scanFrame}>
               <CameraView
@@ -162,7 +163,7 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
             {/* Indicador de progreso circular */}
             {cameraReady && !canCapture && (
               <View style={styles.loadingOverlay}>
-                <ActivityIndicator size="large" color="#60A5FA" />
+                <ActivityIndicator size="large" color={colors.blue400} />
               </View>
             )}
           </View>
@@ -180,7 +181,7 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
               </Text>
 
               {/* Espacio para la cámara que está arriba */}
-              <View style={{ height: 340, marginBottom: 32 }} />
+              <View style={styles.cameraSpacer} />
 
               {/* Botón de captura */}
               {canCapture ? (
@@ -194,7 +195,7 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
                 </TouchableOpacity>
               ) : (
                 <View style={styles.preparingContainer}>
-                  <ActivityIndicator size="small" color="#FCD34D" />
+                  <ActivityIndicator size="small" color={colors.amber300} />
                   <Text style={styles.preparingText}>
                     Preparando cámara...
                   </Text>
@@ -215,7 +216,7 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
           {state === 'loading' && (
             <View style={styles.loadingContainer}>
               <View style={styles.loadingIconBox}>
-                <ActivityIndicator size="large" color="#ffffff" />
+                <ActivityIndicator size="large" color={colors.white} />
               </View>
               <View style={styles.loadingCard}>
                 <Text style={styles.loadingTitle}>
@@ -232,7 +233,7 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
           {state === 'success' && (
             <View style={styles.successContainer}>
               <View style={styles.successIconBox}>
-                <CheckCircle size={64} color="#ffffff" />
+                <CheckCircle size={64} color={colors.white} />
               </View>
               <View style={styles.successCard}>
                 {/* Only the photo is ready here: the server confirms or rejects it afterwards. */}
@@ -248,7 +249,7 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
           {state === 'error' && (
             <View style={styles.errorContainer}>
               <View style={styles.errorIconBox}>
-                <XCircle size={64} color="#ffffff" />
+                <XCircle size={64} color={colors.white} />
               </View>
               <View style={styles.errorCard}>
                 <Text style={styles.errorTitle}>No se pudo capturar el rostro</Text>

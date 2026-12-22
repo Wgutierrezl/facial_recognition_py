@@ -1,45 +1,28 @@
 import { StyleSheet } from 'react-native';
+import { colors } from '@/constants/theme';
+import { backButton, card, header, input, screen, stat } from './common';
 
 export const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f0f9ff',
-  },
+  container: screen,
   header: {
-    backgroundColor: '#ffffff',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 1,
-    borderBottomColor: '#e5e7eb',
-    borderBottomWidth: 1,
+    ...header.bar,
+    ...header.border,
   },
-  headerContent: {
-    maxWidth: 1280,
-    marginHorizontal: 'auto',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-  },
+  headerContent: header.content,
   backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    ...backButton.button,
     marginBottom: 12,
   },
-  backButtonText: {
-    color: '#4b5563',
-    marginLeft: 8,
-    fontSize: 14,
-  },
+  backButtonText: backButton.text,
   headerTitle: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#111827',
+    color: colors.gray900,
     marginBottom: 4,
   },
   headerSubtitle: {
     fontSize: 14,
-    color: '#4b5563',
+    color: colors.gray600,
   },
   scrollContent: {
     paddingVertical: 32,
@@ -49,17 +32,7 @@ export const styles = StyleSheet.create({
     gap: 16,
     marginBottom: 24,
   },
-  statCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    paddingHorizontal: 24,
-    paddingVertical: 24,
-  },
+  statCard: stat.card,
   statCardContent: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -68,15 +41,10 @@ export const styles = StyleSheet.create({
   statInfo: {
     flex: 1,
   },
-  statLabel: {
-    fontSize: 12,
-    color: '#4b5563',
-    marginBottom: 4,
-  },
-  statValue: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#111827',
+  statLabel: stat.label,
+  statValue: stat.value,
+  statValueSmall: {
+    fontSize: 16,
   },
   statIcon: {
     paddingHorizontal: 12,
@@ -86,13 +54,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   filterSection: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
+    ...card,
     paddingHorizontal: 24,
     paddingVertical: 24,
     marginBottom: 24,
@@ -100,11 +62,16 @@ export const styles = StyleSheet.create({
   filterTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#111827',
+    color: colors.gray900,
     marginBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  filterTitleText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.gray900,
   },
   filterButtonsContainer: {
     flexDirection: 'row',
@@ -115,20 +82,20 @@ export const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#f3f4f6',
+    backgroundColor: colors.gray100,
     borderRadius: 8,
     alignItems: 'center',
   },
   filterButtonActive: {
-    backgroundColor: '#2563eb',
+    backgroundColor: colors.blue600,
   },
   filterButtonText: {
     fontSize: 13,
     fontWeight: '500',
-    color: '#374151',
+    color: colors.gray700,
   },
   filterButtonTextActive: {
-    color: '#ffffff',
+    color: colors.white,
   },
   dateInputsContainer: {
     flexDirection: 'row',
@@ -140,69 +107,73 @@ export const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#374151',
+    color: colors.gray700,
     marginBottom: 6,
   },
   dateInput: {
-    borderWidth: 1,
-    borderColor: '#d1d5db',
-    borderRadius: 8,
+    ...input,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    backgroundColor: '#ffffff',
     fontSize: 13,
   },
   tableContainer: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
+    ...card,
     overflow: 'hidden',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
   },
   tableRow: {
-    borderBottomColor: '#e5e7eb',
+    borderBottomColor: colors.gray200,
     borderBottomWidth: 1,
     paddingVertical: 12,
     paddingHorizontal: 12,
   },
+  tableRowLast: {
+    borderBottomWidth: 0,
+  },
   tableCell: {
+    marginBottom: 8,
+  },
+  cellIconRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  timesRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     marginBottom: 8,
   },
   cellLabel: {
     fontSize: 11,
-    color: '#4b5563',
+    color: colors.gray600,
     fontWeight: '500',
     marginBottom: 2,
   },
   cellValue: {
     fontSize: 13,
-    color: '#111827',
+    color: colors.gray900,
     fontWeight: '500',
   },
   hoursWorkedBadge: {
-    backgroundColor: '#dcfce7',
+    backgroundColor: colors.green100,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
     alignSelf: 'flex-start',
   },
   hoursWorkedText: {
-    color: '#166534',
+    color: colors.green800,
     fontSize: 12,
     fontWeight: '600',
   },
   inProgressBadge: {
-    backgroundColor: '#fef3c7',
+    backgroundColor: colors.amber100,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
     alignSelf: 'flex-start',
   },
   inProgressText: {
-    color: '#92400e',
+    color: colors.amber800,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -211,7 +182,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyStateText: {
-    color: '#a3a3a3',
+    color: colors.neutral400,
     fontSize: 14,
   },
 });

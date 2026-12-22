@@ -14,6 +14,7 @@ import {
   AlertTriangle
 } from 'lucide-react-native';
 import { styles } from '@/styles/EmployeeDashboardStyles';
+import { colors } from '@/constants/theme';
 
 interface EmployeeDashboardProps {
   user: UserResponse;
@@ -66,7 +67,7 @@ const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.headerContent}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          <View style={styles.headerLeft}>
             <View style={styles.userAvatar}>
               <Text style={styles.userAvatarText}>
                 {user.name.charAt(0)}
@@ -78,7 +79,7 @@ const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
             </View>
           </View>
           <TouchableOpacity onPress={onLogout} style={styles.logoutButton}>
-            <LogOut size={20} color="#374151" />
+            <LogOut size={20} color={colors.gray700} />
           </TouchableOpacity>
         </View>
       </View>
@@ -88,7 +89,7 @@ const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
         <View style={styles.clockCard}>
           <View style={styles.clockSection}>
             <View style={styles.clockIcon}>
-              <Clock size={32} color="#2563EB" />
+              <Clock size={32} color={colors.blue600} />
             </View>
             <Text style={styles.clockTime}>{formattedTime}</Text>
             <Text style={styles.clockDate}>{formattedDate}</Text>
@@ -104,14 +105,14 @@ const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
             >
               {canMarkExit ? (
                 <>
-                  <CheckCircle size={20} color="#15803D" />
+                  <CheckCircle size={20} color={colors.green700} />
                   <Text style={styles.statusTextInside}>
                     Dentro - Trabajando
                   </Text>
                 </>
               ) : (
                 <>
-                  <XCircle size={20} color="#991b1b" />
+                  <XCircle size={20} color={colors.red800} />
                   <Text style={styles.statusTextOutside}>
                     Fuera - Sin Registro
                   </Text>
@@ -123,14 +124,14 @@ const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
           {/* Info */}
           <View style={styles.infoCard}>
             <View style={styles.infoRow}>
-              <MapPin size={20} color="#4B5563" />
+              <MapPin size={20} color={colors.gray600} />
               <View>
                 <Text style={styles.infoLabel}>Sede Actual</Text>
                 <Text style={styles.infoValue}>{user.place.name}</Text>
               </View>
             </View>
             <View style={styles.infoRow}>
-              <Briefcase size={20} color="#4B5563" />
+              <Briefcase size={20} color={colors.gray600} />
               <View>
                 <Text style={styles.infoLabel}>Área</Text>
                 <Text style={styles.infoValue}>{user.area.name}</Text>
@@ -148,7 +149,7 @@ const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
             >
               <View style={styles.actionButtonContent}>
                 <View style={styles.actionButtonIcon}>
-                  <LogInIcon size={32} color="#FFFFFF" />
+                  <LogInIcon size={32} color={colors.white} />
                 </View>
                 <Text style={[styles.actionButtonText, styles.actionButtonTextWhite]}>
                   Marcar Entrada
@@ -167,7 +168,7 @@ const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
             >
               <View style={styles.actionButtonContent}>
                 <View style={styles.actionButtonIcon}>
-                  <LogOut size={32} color="#FFFFFF" />
+                  <LogOut size={32} color={colors.white} />
                 </View>
                 <Text style={[styles.actionButtonText, styles.actionButtonTextWhite]}>
                   Marcar Salida
@@ -197,8 +198,8 @@ const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
             style={styles.actionButtonHistory}
           >
             <View style={styles.actionButtonContent}>
-              <View style={[styles.actionButtonIcon, { backgroundColor: '#dbeafe' }]}>
-                <History size={32} color="#2563EB" />
+              <View style={[styles.actionButtonIcon, styles.actionButtonIconLight]}>
+                <History size={32} color={colors.blue600} />
               </View>
               <Text style={[styles.actionButtonText, styles.actionButtonTextGray]}>
                 Mi Historial
@@ -213,8 +214,8 @@ const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
         {/* Advertencia */}
         <View style={styles.warningCard}>
           <View style={styles.warningContent}>
-            <AlertTriangle size={24} color="#CA8A04" />
-            <View style={{ flex: 1 }}>
+            <AlertTriangle size={24} color={colors.yellow600} />
+            <View style={styles.warningBody}>
               <Text style={styles.warningTitle}>
                 ⚠️ Verificación Facial Obligatoria
               </Text>

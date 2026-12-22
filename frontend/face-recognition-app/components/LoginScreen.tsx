@@ -3,6 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, ScrollView } from 'react-nativ
 import { useAuthContext } from './context/AuthContext';
 import { LogIn, Scan } from 'lucide-react-native';
 import { styles } from '@/styles/LoginScreenStyles';
+import { colors } from '@/constants/theme';
 import FacialVerification from './FacialVerification';
 import { LoginDTO, LogUser, UserResponse } from '@/functions/models/user';
 
@@ -69,7 +70,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister
         {/* Header */}
         <View style={styles.headerSection}>
           <View style={styles.iconContainer}>
-            <LogIn size={40} color="#2563EB" />
+            <LogIn size={40} color={colors.blue600} />
           </View>
           <Text style={styles.headerTitle}>Control de Asistencia</Text>
           <Text style={styles.headerSubtitle}>Ingresa para registrar tu asistencia</Text>
@@ -94,7 +95,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister
                     onChangeText={setEmail}
                     style={styles.input}
                     placeholder="tu@email.com"
-                    placeholderTextColor="#9CA3AF"
+                    placeholderTextColor={colors.gray400}
                     keyboardType="email-address"
                     autoCapitalize="none"
                   />
@@ -107,7 +108,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister
                     onChangeText={setPassword}
                     style={styles.input}
                     placeholder="••••••"
-                    placeholderTextColor="#9CA3AF"
+                    placeholderTextColor={colors.gray400}
                     secureTextEntry
                   />
                 </View>
@@ -131,7 +132,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister
                 onPress={handleFacialLogin}
                 style={styles.facialButton}
               >
-                <Scan size={20} color="#2563EB" />
+                <Scan size={20} color={colors.blue600} />
                 <Text style={styles.facialButtonText}>Reconocimiento Facial</Text>
               </TouchableOpacity>
 

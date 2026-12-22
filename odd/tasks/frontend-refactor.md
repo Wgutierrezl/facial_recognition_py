@@ -16,7 +16,7 @@ Checks: `npm test` (Jest, added in T10), `npm run typecheck`, `npm run lint` (0 
 
 - [x] T1 (S1, inline): remove Expo template leftovers (explore, modal, parallax, collapsible, external-link, hello-wave, haptic-tab, themed-*, icon-symbol*, use-theme-color, constants/theme, reset-project script) and unused imports in layouts.
 - [x] T2 (S1, inline): strip dead code: debug `console.*`, unused imports/exports, the unreachable facial-login branch in `app/(tabs)/index.tsx`, commented-out code, dead style keys.
-- [ ] T3 (S1 S5, delegated: context backstop): shared theme tokens (colors) and common style blocks.
+- [x] T3 (S1 S5, delegated: context backstop): shared theme tokens (colors) and common style blocks. Commit: see L12.
 - [ ] T4 (S1 S5, delegated: context backstop): shared UI components and `utils/date.ts` / `utils/attendance.ts`.
 - [ ] T5 (S1, inline): unified API layer (error helper, image FormData helper, typed models).
 - [ ] T6 (S1 S5, delegated: context backstop): split AdminDashboard, RegisterScreen, FacialVerification.
@@ -38,3 +38,4 @@ Checks: `npm test` (Jest, added in T10), `npm run typecheck`, `npm run lint` (0 
 - L9 (2026-12-21): "Hagamos ese refacfor completo, como te dije, la idea es dejar el app lo más limpia posible"
 - L10: route: the parent context is past the backstop, so a bounded writer takes T8, T3, T4, T6 (one commit each), then a second writer takes T7, which depends on the new structure.
 - L11: T8 done. Removed `lucide-react`, `sweetalert2`, `tailwindcss`, `buffer`, `expo-image`, `expo-haptics`, `expo-symbols`, `@react-navigation/bottom-tabs` (grep: no imports, not in app.json plugins; expo-router ships its own bottom-tabs) and `tailwind.config.js`. expo stays 54.0.31. tsc clean, lint 0 errors / 1 warning, jest 53/53.
+- L12: T3 done. `constants/theme.ts` (color tokens) and `styles/common.ts` (shadows, card, panel, header, errorBox, backButton, formLabel, input, stat, iconCircle); every hex literal in components and styles now uses a token; inline styles moved to named keys; 61 dead style keys deleted (45 admin, 10 login, 6 facial; grep shows no use). Evidence: a scratch Jest dump of every flattened style before/after shows identical values for all kept keys; the only difference is Login `errorText` gaining `fontSize: 14`, the React Native default. tsc clean, lint 0 errors / 1 warning, jest 53/53.
