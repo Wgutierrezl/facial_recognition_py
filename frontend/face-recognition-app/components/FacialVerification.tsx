@@ -235,12 +235,10 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
                 <CheckCircle size={64} color="#ffffff" />
               </View>
               <View style={styles.successCard}>
-                <Text style={styles.successTitle}>¡Rostro verificado!</Text>
-                <Text style={styles.successSubtitle}>
-                  {actionType === 'entrada' ? 'Entrada' : 'Salida'} registrada correctamente
-                </Text>
+                {/* Only the photo is ready here: the server confirms or rejects it afterwards. */}
+                <Text style={styles.successTitle}>¡Rostro capturado!</Text>
                 <Text style={styles.successDescription}>
-                  Tu asistencia ha sido marcada con éxito
+                  Enviando para verificación...
                 </Text>
               </View>
             </View>
@@ -253,9 +251,9 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
                 <XCircle size={64} color="#ffffff" />
               </View>
               <View style={styles.errorCard}>
-                <Text style={styles.errorTitle}>Rostro no reconocido</Text>
+                <Text style={styles.errorTitle}>No se pudo capturar el rostro</Text>
                 <Text style={styles.errorSubtitle}>
-                  No pudimos verificar tu identidad
+                  Intenta de nuevo con buena iluminación
                 </Text>
 
                 <View style={styles.buttonContainer}>
