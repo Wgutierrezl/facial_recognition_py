@@ -97,21 +97,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     data: LoginDTO
   ): Promise<UserResponse | null> => {
     try {
-      const session: SessionDTO | void = await LoginManually(data);
-
+      const session = await LoginManually(data);
       if (!session) return null;
-
-      await StorageService.saveToken(session.token);
-      await StorageService.saveRole(session.role);
-      await StorageService.saveUserId(session.user_id);
-
-      const profile = await GetProfile();
-      if (profile) {
-        setCurrentUser(profile);
-        return profile;
-      }
-
-      return null;
+      return await startSession(session);
     } catch (error: any) {
       Alert.alert("Error", `Ha ocurrido un error inesperado: ${error.message}`);
       return null;
@@ -122,24 +110,26 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     data: LogUser
   ): Promise<UserResponse | null> => {
     try {
-      const response = await GetUserByFaceId(data);
-
-      if (!response) return null;
-
-      await StorageService.saveToken(response.token);
-      await StorageService.saveRole(response.role);
-
-      const profile = await GetProfile();
-      if (profile) {
-        setCurrentUser(profile);
-        return profile;
-      }
-
-      return null;
+      const session = await GetUserByFaceId(data);
+      if (!session) return null;
+      return await startSession(session);
     } catch (error: any) {
       Alert.alert("Error", `Ha ocurrido un error inesperado: ${error.message}`);
       return null;
     }
+  };
+
+  // Stores the session and loads the signed-in user's profile.
+  const startSession = async (session: SessionDTO): Promise<UserResponse | null> => {
+    await StorageService.saveToken(session.token);
+    await StorageService.saveRole(session.role);
+    await StorageService.saveUserId(session.user_id);
+    const profile = await GetProfile();
+    if (profile) {
+      setCurrentUser(profile);
+      return profile;
+    }
+    return null;
   };
 
   const logout = async () => {
