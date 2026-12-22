@@ -14,7 +14,7 @@ Objective: restyle the mobile app with the chosen style A and analyze a face aut
 - [x] T1 S1,S4 - design tokens, shared UI (header, card, button, badge) - inline - tsc 0 errors, lint clean, jest 88/88
 - [x] T2 S1,S4 - employee screens (dashboard, history, site selection) - delegated (parallel with T3) - cdb2891
 - [x] T3 S1,S2,S4 - admin screen, keeping the Excel export - delegated (parallel with T2) - 6102d23
-- [ ] T4 S1,S4 - login and register - inline
+- [x] T4 S1,S4 - login and register - inline - f3a40cf (tsc 0, lint clean, jest 90/90)
 - [ ] T5 S3 - face auto-scan: waiting on Walter's choice of approach
 
 ## Log
