@@ -9,18 +9,19 @@ Checks: `npm test` (Jest, added in T10), `npm run typecheck`, `npm run lint` (0 
 - S1: "ve revisando el frontend, y si puedes, ve metiéndole un refacfor, porque también esta sucio"
 - S2 (assumption): behavior-preserving. Bugs found during the audit are fixed only in separate, signed-off tasks.
 - S4: add tests to the app on this branch. Walter: "Hay que agregarle los distintos test a este mismo entonces"
+- S5: complete refactor including T3, T4, T6, T7 (expo-router routes) and T8 (unused deps). Walter: "Hagamos ese refacfor completo, como te dije, la idea es dejar el app lo más limpia posible"
 - S3: fix the six audit bugs on this branch, one commit each. Walter: "Claro, hay que arreglarlos"
 
 ## Tasks
 
 - [x] T1 (S1, inline): remove Expo template leftovers (explore, modal, parallax, collapsible, external-link, hello-wave, haptic-tab, themed-*, icon-symbol*, use-theme-color, constants/theme, reset-project script) and unused imports in layouts.
 - [x] T2 (S1, inline): strip dead code: debug `console.*`, unused imports/exports, the unreachable facial-login branch in `app/(tabs)/index.tsx`, commented-out code, dead style keys.
-- [ ] T3 (S1, inline): shared theme tokens (colors) and common style blocks.
-- [ ] T4 (S1, inline): shared UI components and `utils/date.ts` / `utils/attendance.ts`.
+- [ ] T3 (S1 S5, delegated: context backstop): shared theme tokens (colors) and common style blocks.
+- [ ] T4 (S1 S5, delegated: context backstop): shared UI components and `utils/date.ts` / `utils/attendance.ts`.
 - [ ] T5 (S1, inline): unified API layer (error helper, image FormData helper, typed models).
-- [ ] T6 (S1, inline): split AdminDashboard, RegisterScreen, FacialVerification.
-- [ ] T7 (pending decision): expo-router routes instead of `useState` screen switching.
-- [ ] T8 (pending decision): remove unused npm deps (`lucide-react`, `sweetalert2`, `tailwindcss`, `buffer`); needs `npm install` to refresh the lockfile.
+- [ ] T6 (S1 S5, delegated: context backstop): split AdminDashboard, RegisterScreen, FacialVerification.
+- [ ] T7 (S5, delegated: context backstop): expo-router routes instead of `useState` screen switching.
+- [ ] T8 (S5, delegated: context backstop): remove unused npm deps (`lucide-react`, `sweetalert2`, `tailwindcss`, `buffer`); needs `npm install` to refresh the lockfile.
 - [x] T9 (S3, inline): audit bugs, one commit each (5d18253, e090a2d, 02ce80d, f18e831, 354083c, HEAD): EmployeeDashboard interval never cleared; RegisterScreen reports success without awaiting; addPlace/addArea not awaited and lists never refresh; facial login does not save `userId`; history shows the user's home place instead of the attendance place; FacialVerification shows "registrada correctamente" before the server confirms.
 - [x] T10 (S4, inline): Jest suite (jest-expo, Testing Library) for the API layer, contexts and screens, with one regression test per T9 bug; frontend CI workflow.
 
@@ -34,3 +35,5 @@ Checks: `npm test` (Jest, added in T10), `npm run typecheck`, `npm run lint` (0 
 - L6: T9 done. Interval cleared in its own effect, with `refreshMyAttendances` made stable via useCallback. Register awaits the result and disables the button while it sends. New `refreshCatalog` in AuthContext runs after a place or area is created. Both logins share `startSession`, which saves the userId. History shows `item.place`. FacialVerification copy now says "¡Rostro capturado!" / "Enviando para verificación..." and the error says "No se pudo capturar el rostro". tsc green, lint clean. Not yet checked on a device.
 - L7 (2026-12-21): "Hay que agregarle los distintos test a este mismo entonces"
 - L8: T10 done. Dev deps: jest ~29.7, jest-expo ~54.0.18, @testing-library/react-native ^13.3.3, react-test-renderer 19.1.0 (pinned to react 19.1.0; latest needs react ^19.3). The worktree now has its own node_modules. 53 tests in 11 suites, about 4 s. RED proof: each T9 regression test fails on the code before its fix (clock, register, catalog refresh, face-login userId, history place, capture copy). Added `accessibilityLabel` "Agregar sede"/"Agregar área" to the "+" buttons so the tests and screen readers can find them. New `.github/workflows/frontend-ci.yml`: typecheck, lint, test on Node 20. Lint has 1 warning left (AdminDashboard exhaustive-deps, baseline; T6 resolves it).
+- L9 (2026-12-21): "Hagamos ese refacfor completo, como te dije, la idea es dejar el app lo más limpia posible"
+- L10: route: the parent context is past the backstop, so a bounded writer takes T8, T3, T4, T6 (one commit each), then a second writer takes T7, which depends on the new structure.
