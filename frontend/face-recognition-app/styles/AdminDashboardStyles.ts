@@ -1,30 +1,12 @@
 import { StyleSheet } from 'react-native';
 import { colors } from '@/constants/theme';
-import { card, formLabel, header, input, stat } from './common';
+import { card, formLabel, input } from './common';
 
 export const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.gray50,
   },
-  header: {
-    ...header.bar,
-    ...header.border,
-  },
-  headerContent: {
-    ...header.content,
-    ...header.row,
-  },
-  headerLeft: header.user,
-  userAvatar: {
-    ...header.avatar,
-    backgroundColor: colors.purple600,
-  },
-  userAvatarText: header.avatarText,
-  userInfo: header.userInfo,
-  userName: header.userName,
-  userRole: header.userSubtitle,
-  logoutButton: header.logoutButton,
   scrollContent: {
     paddingVertical: 32,
     paddingHorizontal: 16,
@@ -46,22 +28,6 @@ export const styles = StyleSheet.create({
     gap: 16,
     marginBottom: 32,
   },
-  statCard: stat.card,
-  statCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  statIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statLabel: stat.label,
-  statValue: stat.value,
 
   // ============================================
   // GESTIÓN DE SEDES Y ÁREAS
@@ -183,33 +149,6 @@ export const styles = StyleSheet.create({
     marginBottom: 16,
   },
   filterFieldLabel: formLabel,
-  filterPickerButton: {
-    ...input,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  filterPickerButtonTextActive: {
-    color: colors.gray900,
-  },
-  filterPickerButtonTextPlaceholder: {
-    color: colors.gray400,
-  },
-  filterDropdown: {
-    borderColor: colors.gray300,
-    borderWidth: 1,
-    borderRadius: 8,
-    marginTop: 8,
-    backgroundColor: colors.white,
-  },
-  filterDropdownItem: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomColor: colors.gray200,
-    borderBottomWidth: 1,
-  },
-  filterDropdownItemText: {
-    color: colors.gray900,
-  },
   filterDateInput: {
     ...input,
     paddingHorizontal: 12,
@@ -307,29 +246,5 @@ export const styles = StyleSheet.create({
   attendanceItemTimeValue: {
     fontSize: 13,
     color: colors.gray900,
-  },
-  attendanceItemBadgeCompleted: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 9999,
-    backgroundColor: colors.green100,
-    alignSelf: 'flex-start',
-  },
-  attendanceItemBadgeCompletedText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: colors.green800,
-  },
-  attendanceItemBadgeInProgress: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 9999,
-    backgroundColor: colors.amber100,
-    alignSelf: 'flex-start',
-  },
-  attendanceItemBadgeInProgressText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: colors.amber800,
   },
 });

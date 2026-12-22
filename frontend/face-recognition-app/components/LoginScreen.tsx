@@ -4,6 +4,7 @@ import { useAuthContext } from './context/AuthContext';
 import { LogIn, Scan } from 'lucide-react-native';
 import { styles } from '@/styles/LoginScreenStyles';
 import { colors } from '@/constants/theme';
+import ErrorBox from './ui/ErrorBox';
 import FacialVerification from './FacialVerification';
 import { LoginDTO, LogUser, UserResponse } from '@/functions/models/user';
 
@@ -78,11 +79,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister
 
         {/* Login Card */}
         <View style={styles.loginCard}>
-          {error ? (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          ) : null}
+          <ErrorBox message={error} />
 
           {!showFacialVerification && (
             <>

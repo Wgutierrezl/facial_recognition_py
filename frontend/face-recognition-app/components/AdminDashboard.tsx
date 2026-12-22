@@ -7,7 +7,6 @@ import { AreaCreate } from '@/functions/models/area';
 import { PlaceCreate } from '@/functions/models/place';
 import { UserResponse } from '@/functions/models/user';
 import {
-  LogOut,
   Users,
   Clock,
   Calendar,
@@ -21,6 +20,12 @@ import {
 import { styles } from '@/styles/AdminDashboardStyles';
 import { colors } from '@/constants/theme';
 import { AttendanceFilter, AttendanceResponse } from '@/functions/models/attendance';
+import AppHeader from './ui/AppHeader';
+import Dropdown from './ui/Dropdown';
+import HoursBadge from './ui/HoursBadge';
+import StatCard from './ui/StatCard';
+import { formatDate } from '@/utils/date';
+import { attendanceStats, filterAttendances } from '@/utils/attendance';
 
 interface AdminDashboardProps {
   user: UserResponse;
@@ -33,7 +38,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
   const { getUsers } = useAuthContext();
   const [allAttendances, setAllAttendances] = useState<AttendanceResponse[]>([])
   const { users, places, areas, refreshCatalog } = useAuthContext();
-  const [filterSede, setFilterSede] = useState<number | undefined>();
+  const [filterPlace, setFilterPlace] = useState<number | undefined>();
   const [filterArea, setFilterArea] = useState<number | undefined>();
   const [filterEmployee, setFilterEmployee] = useState<string | undefined>();
   const [filterDateStart, setFilterDateStart] = useState<string>();
@@ -42,9 +47,6 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
   const [showAddArea, setShowAddArea] = useState(false);
   const [newPlaceName, setNewPlaceName] = useState('');
   const [newAreaName, setNewAreaName] = useState('');
-  const [showSedePicker, setShowSedePicker] = useState(false);
-  const [showAreaPicker, setShowAreaPicker] = useState(false);
-  const [showEmployeePicker, setShowEmployeePicker] = useState(false);
 
   useEffect(()=> {
     const loadData=async() =>{
@@ -64,77 +66,19 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
     return emps;
   }, [users]);
 
-  const filteredAttendances = useMemo(() => {
-    let filtered = [...allAttendances];
+  const filteredAttendances = useMemo(
+    () =>
+      filterAttendances(allAttendances, {
+        placeId: filterPlace,
+        areaId: filterArea,
+        userId: filterEmployee,
+        startDate: filterDateStart,
+        endDate: filterDateEnd,
+      }),
+    [allAttendances, filterPlace, filterArea, filterEmployee, filterDateStart, filterDateEnd]
+  );
 
-    if (filterSede) {
-      filtered = filtered.filter((att) => att.place.id === filterSede);
-    }
-
-    if (filterArea) {
-      filtered = filtered.filter((att) => att.user.area.id === filterArea);
-    }
-
-    if (filterEmployee) {
-      
-      filtered = filtered.filter((att) => {
-        const attUserId = String(att.user.user_id);
-        const filterEmpId = String(filterEmployee);
-        const match = attUserId === filterEmpId;
-        
-        if (match) {
-        }
-        
-        return match;
-      });
-      
-    }
-
-    if (filterDateStart) {
-      filtered = filtered.filter((att) => att.work_date.toString() >= filterDateStart.toString());
-    }
-
-    if (filterDateEnd) {
-      filtered = filtered.filter((att) => att.work_date.toString() <= filterDateEnd.toString());
-    }
-
-    return filtered.sort((a, b) => new Date(b.work_date).getTime() - new Date(a.work_date).getTime());
-  }, [allAttendances, filterSede, filterArea, filterEmployee, filterDateStart, filterDateEnd]);
-
-  const stats = useMemo(() => {
-    const totalHours = filteredAttendances.reduce(
-      (sum, att) => sum + (att.total_hours || 0),
-      0
-    );
-
-    const thisWeek = filteredAttendances.filter((att) => {
-      const now = new Date();
-      const weekStart = new Date(now);
-      weekStart.setDate(now.getDate() - now.getDay());
-      weekStart.setHours(0, 0, 0, 0);
-      const attDate = new Date(att.work_date);
-      return attDate >= weekStart;
-    });
-
-    const thisWeekHours = thisWeek.reduce((sum, att) => sum + (att.total_hours || 0), 0);
-
-    const thisMonth = filteredAttendances.filter((att) => {
-      const now = new Date();
-      const attDate = new Date(att.work_date);
-      return (
-        attDate.getMonth() === now.getMonth() && attDate.getFullYear() === now.getFullYear()
-      );
-    });
-
-    const thisMonthHours = thisMonth.reduce((sum, att) => sum + (att.total_hours || 0), 0);
-
-    return {
-      totalHours: totalHours.toFixed(1),
-      thisWeekHours: thisWeekHours.toFixed(1),
-      thisMonthHours: thisMonthHours.toFixed(1),
-      totalRecords: filteredAttendances.length,
-    };
-  }, [filteredAttendances]);
+  const stats = useMemo(() => attendanceStats(filteredAttendances), [filteredAttendances]);
 
   // On failure addPlace/addArea already alerted; the form stays open to retry.
   const handleAddPlace = async () => {
@@ -160,7 +104,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
   const handleExport = async () => {
     const filters:AttendanceFilter={
       user_id: filterEmployee ?? undefined,
-      place_id: filterSede ?? undefined,
+      place_id: filterPlace ?? undefined,
       area_id: filterArea ?? undefined,
       start_date: filterDateStart ? new Date(filterDateStart) : undefined,
       end_date: filterDateEnd ? new Date(filterDateEnd) : undefined
@@ -171,54 +115,15 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
     Alert.alert('Exportar', 'Exportando registros filtrados a Excel/CSV...');
   };
 
-  const formatDate = (dateStr: string) => {
-  // Toma solo la parte de la fecha (YYYY-MM-DD)
-    const dateOnly = dateStr.split('T')[0];
-    const [year, month, day] = dateOnly.split('-');
-  
-    const date = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
-  
-    return date.toLocaleDateString('es-ES', {
-      weekday: 'short',
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-};
-
-  // Name of the employee selected in the filter
-  const getSelectedEmployeeName = () => {
-    if (!filterEmployee) return "Todos los empleados";
-    
-    const selected = employees.find(e => String(e.user_id) === String(filterEmployee));
-    
-    return selected?.name || "Todos los empleados";
-  };
-
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerContent}>
-          <View style={styles.headerLeft}>
-            <View style={styles.userAvatar}>
-              <Text style={styles.userAvatarText}>
-                {user.name.charAt(0)}
-              </Text>
-            </View>
-            <View style={styles.userInfo}>
-              <Text style={styles.userName}>{user.name}</Text>
-              <Text style={styles.userRole}>Administrador</Text>
-            </View>
-          </View>
-          <TouchableOpacity
-            onPress={onLogout}
-            style={styles.logoutButton}
-          >
-            <LogOut size={20} color={colors.gray700} />
-          </TouchableOpacity>
-        </View>
-      </View>
+      <AppHeader
+        name={user.name}
+        subtitle="Administrador"
+        avatarColor={colors.purple600}
+        onLogout={onLogout}
+        bordered
+      />
 
       <ScrollView 
         contentContainerStyle={styles.scrollContent}
@@ -232,46 +137,35 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
 
         {/* Stats Cards */}
         <View style={styles.statsContainer}>
-          <View style={styles.statCard}>
-            <View style={styles.statCardHeader}>
-              <View style={[styles.statIconBox, { backgroundColor: colors.blue100 }]}>
-                <Users size={24} color={colors.blue600} />
-              </View>
-              <TrendingUp size={20} color={colors.emerald500} />
-            </View>
-            <Text style={styles.statLabel}>Empleados</Text>
-            <Text style={styles.statValue}>{employees.length}</Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <View style={styles.statCardHeader}>
-              <View style={[styles.statIconBox, { backgroundColor: colors.green100 }]}>
-                <Clock size={24} color={colors.green600} />
-              </View>
-            </View>
-            <Text style={styles.statLabel}>Horas Esta Semana</Text>
-            <Text style={styles.statValue}>{stats.thisWeekHours}h</Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <View style={styles.statCardHeader}>
-              <View style={[styles.statIconBox, { backgroundColor: colors.purple100 }]}>
-                <Calendar size={24} color={colors.purple600} />
-              </View>
-            </View>
-            <Text style={styles.statLabel}>Horas Este Mes</Text>
-            <Text style={styles.statValue}>{stats.thisMonthHours}h</Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <View style={styles.statCardHeader}>
-              <View style={[styles.statIconBox, { backgroundColor: colors.orange200 }]}>
-                <Building2 size={24} color={colors.orange600} />
-              </View>
-            </View>
-            <Text style={styles.statLabel}>Total Registros</Text>
-            <Text style={styles.statValue}>{stats.totalRecords}</Text>
-          </View>
+          <StatCard
+            layout="stacked"
+            label="Empleados"
+            value={employees.length}
+            icon={<Users size={24} color={colors.blue600} />}
+            iconBackground={colors.blue100}
+            trailing={<TrendingUp size={20} color={colors.emerald500} />}
+          />
+          <StatCard
+            layout="stacked"
+            label="Horas Esta Semana"
+            value={`${stats.thisWeekHours}h`}
+            icon={<Clock size={24} color={colors.green600} />}
+            iconBackground={colors.green100}
+          />
+          <StatCard
+            layout="stacked"
+            label="Horas Este Mes"
+            value={`${stats.thisMonthHours}h`}
+            icon={<Calendar size={24} color={colors.purple600} />}
+            iconBackground={colors.purple100}
+          />
+          <StatCard
+            layout="stacked"
+            label="Total Registros"
+            value={stats.totalRecords}
+            icon={<Building2 size={24} color={colors.orange600} />}
+            iconBackground={colors.orange200}
+          />
         </View>
 
         {/* Gestión de Sedes */}
@@ -389,124 +283,40 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
             {/* Sede */}
             <View style={styles.filterField}>
               <Text style={styles.filterFieldLabel}>Sede</Text>
-              <TouchableOpacity
-                onPress={() => setShowSedePicker(!showSedePicker)}
-                style={styles.filterPickerButton}
-              >
-                <Text style={filterSede ? styles.filterPickerButtonTextActive : styles.filterPickerButtonTextPlaceholder}>
-                  {filterSede 
-                    ? places.find(p => p.id === filterSede)?.name || "Todas las sedes"
-                    : "Todas las sedes"}
-                </Text>
-              </TouchableOpacity>
-              {showSedePicker && (
-                <View style={styles.filterDropdown}>
-                  <TouchableOpacity
-                    key="sede-all"
-                    onPress={() => {
-                      setFilterSede(undefined);
-                      setShowSedePicker(false);
-                    }}
-                    style={styles.filterDropdownItem}
-                  >
-                    <Text style={styles.filterDropdownItemText}>Todas las sedes</Text>
-                  </TouchableOpacity>
-                  {places.map((place, index) => (
-                    <TouchableOpacity
-                      key={place.id || `sede-${index}`}
-                      onPress={() => {
-                        setFilterSede(place.id);
-                        setShowSedePicker(false);
-                      }}
-                      style={styles.filterDropdownItem}
-                    >
-                      <Text style={styles.filterDropdownItemText}>{place.name}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              )}
+              <Dropdown
+                size="compact"
+                options={places.map((place) => ({ value: place.id, label: place.name }))}
+                value={filterPlace}
+                placeholder="Todas las sedes"
+                allLabel="Todas las sedes"
+                onSelect={setFilterPlace}
+              />
             </View>
 
             {/* Área */}
             <View style={styles.filterField}>
               <Text style={styles.filterFieldLabel}>Área</Text>
-              <TouchableOpacity
-                onPress={() => setShowAreaPicker(!showAreaPicker)}
-                style={styles.filterPickerButton}
-              >
-                <Text style={filterArea ? styles.filterPickerButtonTextActive : styles.filterPickerButtonTextPlaceholder}>
-                  {filterArea 
-                    ? areas.find(a => a.id === filterArea)?.name || "Todas las áreas"
-                    : "Todas las áreas"}
-                </Text>
-              </TouchableOpacity>
-              {showAreaPicker && (
-                <View style={styles.filterDropdown}>
-                  <TouchableOpacity
-                    key="area-all"
-                    onPress={() => {
-                      setFilterArea(undefined);
-                      setShowAreaPicker(false);
-                    }}
-                    style={styles.filterDropdownItem}
-                  >
-                    <Text style={styles.filterDropdownItemText}>Todas las áreas</Text>
-                  </TouchableOpacity>
-                  {areas.map((area, index) => (
-                    <TouchableOpacity
-                      key={area.id || `area-${index}`}
-                      onPress={() => {
-                        setFilterArea(area.id);
-                        setShowAreaPicker(false);
-                      }}
-                      style={styles.filterDropdownItem}
-                    >
-                      <Text style={styles.filterDropdownItemText}>{area.name}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              )}
+              <Dropdown
+                size="compact"
+                options={areas.map((area) => ({ value: area.id, label: area.name }))}
+                value={filterArea}
+                placeholder="Todas las áreas"
+                allLabel="Todas las áreas"
+                onSelect={setFilterArea}
+              />
             </View>
 
             {/* Empleado */}
             <View style={styles.filterField}>
               <Text style={styles.filterFieldLabel}>Empleado</Text>
-              <TouchableOpacity
-                onPress={() => {
-                  setShowEmployeePicker(!showEmployeePicker);
-                }}
-                style={styles.filterPickerButton}
-              >
-                <Text style={filterEmployee ? styles.filterPickerButtonTextActive : styles.filterPickerButtonTextPlaceholder}>
-                  {getSelectedEmployeeName()}
-                </Text>
-              </TouchableOpacity>
-              {showEmployeePicker && (
-                <View style={styles.filterDropdown}>
-                  <TouchableOpacity
-                    key="employee-all"
-                    onPress={() => {
-                      setFilterEmployee(undefined);
-                      setShowEmployeePicker(false);
-                    }}
-                    style={styles.filterDropdownItem}
-                  >
-                    <Text style={styles.filterDropdownItemText}>Todos los empleados</Text>
-                  </TouchableOpacity>
-                  {employees.map((emp, index) => (
-                    <TouchableOpacity
-                      key={emp.user_id || `employee-${index}`}
-                      onPress={() => {
-                        setFilterEmployee(emp.user_id);
-                        setShowEmployeePicker(false);
-                      }}
-                      style={styles.filterDropdownItem}
-                    >
-                      <Text style={styles.filterDropdownItemText}>{emp.name}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              )}
+              <Dropdown
+                size="compact"
+                options={employees.map((emp) => ({ value: emp.user_id, label: emp.name }))}
+                value={filterEmployee}
+                placeholder="Todos los empleados"
+                allLabel="Todos los empleados"
+                onSelect={setFilterEmployee}
+              />
             </View>
 
             {/* Fechas */}
@@ -568,7 +378,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
                   
                   <View style={styles.attendanceItemInfo}>
                     <Text style={styles.attendanceItemPlace}>{attendance.place.name}</Text>
-                    <Text style={styles.attendanceItemDate}>{formatDate(attendance.work_date.toString())}</Text>
+                    <Text style={styles.attendanceItemDate}>{formatDate(attendance.work_date)}</Text>
                   </View>
 
                   <View style={styles.attendanceItemTimes}>
@@ -582,17 +392,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
                     </View>
                   </View>
 
-                  {attendance.total_hours ? (
-                    <View style={styles.attendanceItemBadgeCompleted}>
-                      <Text style={styles.attendanceItemBadgeCompletedText}>
-                        {attendance.total_hours.toFixed(2)}h
-                      </Text>
-                    </View>
-                  ) : (
-                    <View style={styles.attendanceItemBadgeInProgress}>
-                      <Text style={styles.attendanceItemBadgeInProgressText}>En progreso</Text>
-                    </View>
-                  )}
+                  <HoursBadge totalHours={attendance.total_hours} variant="pill" />
                 </View>
               ))}
             </View>

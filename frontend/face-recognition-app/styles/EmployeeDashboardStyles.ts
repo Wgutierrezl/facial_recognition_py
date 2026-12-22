@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { colors } from '@/constants/theme';
-import { header, iconCircle, panel, screen, shadows } from './common';
+import { iconCircle, panel, screen, shadows } from './common';
 
 const actionButton = {
   borderRadius: 16,
@@ -11,21 +11,6 @@ const actionButton = {
 
 export const styles = StyleSheet.create({
   container: screen,
-  header: header.bar,
-  headerContent: {
-    ...header.content,
-    ...header.row,
-  },
-  headerLeft: header.user,
-  userAvatar: {
-    ...header.avatar,
-    backgroundColor: colors.blue600,
-  },
-  userAvatarText: header.avatarText,
-  userInfo: header.userInfo,
-  userName: header.userName,
-  userArea: header.userSubtitle,
-  logoutButton: header.logoutButton,
   scrollContent: {
     paddingVertical: 32,
     paddingHorizontal: 16,

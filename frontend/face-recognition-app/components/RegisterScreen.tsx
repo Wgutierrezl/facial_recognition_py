@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
 import { useAuthContext } from './context/AuthContext';
-import { Camera, UserPlus, ArrowLeft, Check } from 'lucide-react-native';
+import { Camera, UserPlus, Check } from 'lucide-react-native';
 import { styles } from '@/styles/RegisterScreenStyles';
 import { colors } from '@/constants/theme';
+import BackButton from './ui/BackButton';
+import Dropdown from './ui/Dropdown';
+import ErrorBox from './ui/ErrorBox';
 import FacialVerification from './FacialVerification';
 import { ImageFile, LogUser, UserCreate } from '@/functions/models/user';
 
@@ -19,15 +22,13 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
     email: '',
     password: '',
     area: null as number | null,
-    sede: null as number | null,
+    place: null as number | null,
   });
   const [facialCaptured, setFacialCaptured] = useState(false);
   const [facialFile, setFacialFile] = useState<ImageFile | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showFacialVerification, setShowFacialVerification] = useState(false);
   const [error, setError] = useState('');
-  const [showAreaPicker, setShowAreaPicker] = useState(false);
-  const [showSedePicker, setShowSedePicker] = useState(false);
 
   const handleChange = (name: keyof typeof formData, value: string | number | null) => {
     setFormData({ ...formData, [name]: value });
@@ -49,7 +50,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
   };
 
   const handleSubmit = async () => {
-    if (!formData.name || !formData.email || !formData.password || !formData.area || !formData.sede) {
+    if (!formData.name || !formData.email || !formData.password || !formData.area || !formData.place) {
       setError('Todos los campos son obligatorios');
       return;
     }
@@ -64,7 +65,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
       email: formData.email,
       password: formData.password,
       area_id: formData.area,
-      place_id: formData.sede,
+      place_id: formData.place,
       file: facialFile
     }
 
@@ -76,12 +77,6 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
       onRegisterSuccess();
     }
   };
-
-  // Buscar el nombre del área seleccionada
-  const selectedAreaName = areas.find(a => a.id === formData.area)?.name || "Selecciona un área";
-  
-  // Buscar el nombre de la sede seleccionada
-  const selectedSedeName = places.find(p => p.id === formData.sede)?.name || "Selecciona una sede";
 
   return (
     <View style={styles.container}>
@@ -99,18 +94,8 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.card}>
-          {error ? (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          ) : null}
-          <TouchableOpacity
-            onPress={onBack}
-            style={styles.backButton}
-          >
-            <ArrowLeft size={20} color={colors.gray600} />
-            <Text style={styles.backButtonText}>Volver al login</Text>
-          </TouchableOpacity>
+          <ErrorBox message={error} />
+          <BackButton label="Volver al login" onPress={onBack} style={styles.backButton} />
 
           <View style={styles.headerSection}>
             <View style={styles.headerIcon}>
@@ -178,81 +163,25 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
               {/* Área */}
               <View style={styles.formGroup}>
                 <Text style={styles.label}>Área *</Text>
-                <TouchableOpacity
-                  onPress={() => setShowAreaPicker(!showAreaPicker)}
-                  style={styles.pickerButton}
-                >
-                  <Text style={[
-                    styles.pickerButtonText,
-                    !formData.area && styles.pickerButtonPlaceholder
-                  ]}>
-                    {selectedAreaName}
-                  </Text>
-                </TouchableOpacity>
-                {showAreaPicker && (
-                  <View style={styles.dropdownContainer}>
-                    {areas.length > 0 ? (
-                      areas.map((area) => (
-                        <TouchableOpacity
-                          key={area.id}
-                          onPress={() => {
-                            handleChange('area', area.id);
-                            setShowAreaPicker(false);
-                          }}
-                          style={styles.dropdownItem}
-                        >
-                          <Text style={styles.dropdownItemText}>{area.name}</Text>
-                        </TouchableOpacity>
-                      ))
-                    ) : (
-                      <View style={styles.dropdownItem}>
-                        <Text style={[styles.dropdownItemText, styles.dropdownItemTextMuted]}>
-                          No hay áreas disponibles
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                )}
+                <Dropdown
+                  options={areas.map((area) => ({ value: area.id, label: area.name }))}
+                  value={formData.area}
+                  placeholder="Selecciona un área"
+                  emptyLabel="No hay áreas disponibles"
+                  onSelect={(value) => handleChange('area', value ?? null)}
+                />
               </View>
 
               {/* Sede */}
               <View style={styles.formGroup}>
                 <Text style={styles.label}>Sede *</Text>
-                <TouchableOpacity
-                  onPress={() => setShowSedePicker(!showSedePicker)}
-                  style={styles.pickerButton}
-                >
-                  <Text style={[
-                    styles.pickerButtonText,
-                    !formData.sede && styles.pickerButtonPlaceholder
-                  ]}>
-                    {selectedSedeName}
-                  </Text>
-                </TouchableOpacity>
-                {showSedePicker && (
-                  <View style={styles.dropdownContainer}>
-                    {places.length > 0 ? (
-                      places.map((place) => (
-                        <TouchableOpacity
-                          key={place.id}
-                          onPress={() => {
-                            handleChange('sede', place.id);
-                            setShowSedePicker(false);
-                          }}
-                          style={styles.dropdownItem}
-                        >
-                          <Text style={styles.dropdownItemText}>{place.name}</Text>
-                        </TouchableOpacity>
-                      ))
-                    ) : (
-                      <View style={styles.dropdownItem}>
-                        <Text style={[styles.dropdownItemText, styles.dropdownItemTextMuted]}>
-                          No hay sedes disponibles
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                )}
+                <Dropdown
+                  options={places.map((place) => ({ value: place.id, label: place.name }))}
+                  value={formData.place}
+                  placeholder="Selecciona una sede"
+                  emptyLabel="No hay sedes disponibles"
+                  onSelect={(value) => handleChange('place', value ?? null)}
+                />
               </View>
 
               {/* Captura Facial */}

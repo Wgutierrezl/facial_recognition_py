@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { colors } from '@/constants/theme';
-import { backButton, card, header, input, screen, stat } from './common';
+import { backButton, card, header, input, screen } from './common';
 
 export const styles = StyleSheet.create({
   container: screen,
@@ -13,7 +13,6 @@ export const styles = StyleSheet.create({
     ...backButton.button,
     marginBottom: 12,
   },
-  backButtonText: backButton.text,
   headerTitle: {
     fontSize: 24,
     fontWeight: '700',
@@ -32,26 +31,8 @@ export const styles = StyleSheet.create({
     gap: 16,
     marginBottom: 24,
   },
-  statCard: stat.card,
-  statCardContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  statInfo: {
-    flex: 1,
-  },
-  statLabel: stat.label,
-  statValue: stat.value,
   statValueSmall: {
     fontSize: 16,
-  },
-  statIcon: {
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   filterSection: {
     ...card,
@@ -152,30 +133,6 @@ export const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.gray900,
     fontWeight: '500',
-  },
-  hoursWorkedBadge: {
-    backgroundColor: colors.green100,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    alignSelf: 'flex-start',
-  },
-  hoursWorkedText: {
-    color: colors.green800,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  inProgressBadge: {
-    backgroundColor: colors.amber100,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    alignSelf: 'flex-start',
-  },
-  inProgressText: {
-    color: colors.amber800,
-    fontSize: 12,
-    fontWeight: '600',
   },
   emptyState: {
     paddingVertical: 48,

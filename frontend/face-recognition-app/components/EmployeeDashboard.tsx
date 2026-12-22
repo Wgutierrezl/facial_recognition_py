@@ -15,6 +15,7 @@ import {
 } from 'lucide-react-native';
 import { styles } from '@/styles/EmployeeDashboardStyles';
 import { colors } from '@/constants/theme';
+import AppHeader from './ui/AppHeader';
 
 interface EmployeeDashboardProps {
   user: UserResponse;
@@ -64,25 +65,12 @@ const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerContent}>
-          <View style={styles.headerLeft}>
-            <View style={styles.userAvatar}>
-              <Text style={styles.userAvatarText}>
-                {user.name.charAt(0)}
-              </Text>
-            </View>
-            <View style={styles.userInfo}>
-              <Text style={styles.userName}>{user.name}</Text>
-              <Text style={styles.userArea}>{user.area.name}</Text>
-            </View>
-          </View>
-          <TouchableOpacity onPress={onLogout} style={styles.logoutButton}>
-            <LogOut size={20} color={colors.gray700} />
-          </TouchableOpacity>
-        </View>
-      </View>
+      <AppHeader
+        name={user.name}
+        subtitle={user.area.name}
+        avatarColor={colors.blue600}
+        onLogout={onLogout}
+      />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Reloj y Estado */}

@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { colors } from '@/constants/theme';
-import { errorBox, formLabel, input, panel, shadows } from './common';
+import { formLabel, input, panel, shadows } from './common';
 
 export const styles = StyleSheet.create({
   container: {
@@ -41,8 +41,6 @@ export const styles = StyleSheet.create({
     ...panel,
     marginBottom: 24,
   },
-  errorBox: errorBox.box,
-  errorText: errorBox.text,
   formContainer: {
     marginBottom: 24,
   },

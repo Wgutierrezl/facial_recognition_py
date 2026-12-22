@@ -1,9 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, FlatList, TextInput } from 'react-native';
 import { useAttendanceContext } from './context/AttendanceContext';
-import { ArrowLeft, Calendar, Clock, MapPin, Filter } from 'lucide-react-native';
+import { Calendar, Clock, MapPin, Filter } from 'lucide-react-native';
 import { styles } from '@/styles/EmployeeHistoryStyles';
 import { colors } from '@/constants/theme';
+import BackButton from './ui/BackButton';
+import HoursBadge from './ui/HoursBadge';
+import StatCard from './ui/StatCard';
+import { formatDate } from '@/utils/date';
+import { filterHistory, HistoryRange, sumHours } from '@/utils/attendance';
 import { UserResponse } from '@/functions/models/user';
 
 interface EmployeeHistoryProps {
@@ -11,73 +16,27 @@ interface EmployeeHistoryProps {
   onBack: () => void;
 }
 
-type FilterType = 'all' | 'thisWeek' | 'custom';
-
 const EmployeeHistory: React.FC<EmployeeHistoryProps> = ({ user, onBack }) => {
   const {attendances} = useAttendanceContext()
-  const [filterType, setFilterType] = useState<FilterType>('all');
+  const [filterType, setFilterType] = useState<HistoryRange>('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
   
 
-  const filteredAttendances = useMemo(() => {
-    let filtered = [...attendances];
+  const filteredAttendances = useMemo(
+    () => filterHistory(attendances, filterType, startDate, endDate),
+    [attendances, filterType, startDate, endDate]
+  );
 
-    if (filterType === 'thisWeek') {
-      const now = new Date();
-      const weekStart = new Date(now);
-      weekStart.setDate(now.getDate() - now.getDay());
-      weekStart.setHours(0, 0, 0, 0);
-
-      filtered = filtered.filter((att) => {
-        const attDate = new Date(att.work_date);
-        return attDate >= weekStart;
-      });
-    } else if (filterType === 'custom' && startDate && endDate) {
-      filtered = filtered.filter((att) => {
-        const attDate = new Date(att.work_date);
-        const start = new Date(startDate);
-        const end = new Date(endDate);
-        return attDate >= start && attDate <= end;
-      });
-    }
-
-    return filtered.sort((a, b) => new Date(b.work_date).getTime() - new Date(a.work_date).getTime());
-  }, [attendances, filterType, startDate, endDate]);
-
-  const totalHours = useMemo(() => {
-    return filteredAttendances.reduce((sum, att) => sum + (att.total_hours || 0), 0);
-  }, [filteredAttendances]);
-
-  const formatDate = (dateStr: string) => {
-    // Extraer solo la parte de la fecha (YYYY-MM-DD)
-    const dateOnly = dateStr.split('T')[0];
-    const [year, month, day] = dateOnly.split('-');
-  
-    // Crear fecha en zona horaria local
-    const date = new Date(Number(year), Number(month) - 1, Number(day));
-  
-    return date.toLocaleDateString('es-ES', {
-      weekday: 'short',
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-  };
+  const totalHours = useMemo(() => sumHours(filteredAttendances), [filteredAttendances]);
 
   return (
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.headerContent}>
-          <TouchableOpacity
-            onPress={onBack}
-            style={styles.backButton}
-          >
-            <ArrowLeft size={20} color={colors.gray600} />
-            <Text style={styles.backButtonText}>Volver al Dashboard</Text>
-          </TouchableOpacity>
+          <BackButton label="Volver al Dashboard" onPress={onBack} style={styles.backButton} />
           <Text style={styles.headerTitle}>Mi Historial de Asistencia</Text>
           <Text style={styles.headerSubtitle}>Consulta tus registros de entrada y salida</Text>
         </View>
@@ -89,41 +48,28 @@ const EmployeeHistory: React.FC<EmployeeHistoryProps> = ({ user, onBack }) => {
       >
         {/* Estadísticas */}
         <View style={styles.statsContainer}>
-          <View style={styles.statCard}>
-            <View style={styles.statCardContent}>
-              <View style={styles.statInfo}>
-                <Text style={styles.statLabel}>Total Registros</Text>
-                <Text style={styles.statValue}>{filteredAttendances.length}</Text>
-              </View>
-              <View style={[styles.statIcon, { backgroundColor: colors.blue100 }]}>
-                <Calendar size={24} color={colors.blue600} />
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.statCard}>
-            <View style={styles.statCardContent}>
-              <View style={styles.statInfo}>
-                <Text style={styles.statLabel}>Horas Trabajadas</Text>
-                <Text style={styles.statValue}>{totalHours.toFixed(1)}h</Text>
-              </View>
-              <View style={[styles.statIcon, { backgroundColor: colors.green100 }]}>
-                <Clock size={24} color={colors.green600} />
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.statCard}>
-            <View style={styles.statCardContent}>
-              <View style={styles.statInfo}>
-                <Text style={styles.statLabel}>Sede Principal</Text>
-                <Text style={[styles.statValue, styles.statValueSmall]}>{user.place.name}</Text>
-              </View>
-              <View style={[styles.statIcon, { backgroundColor: colors.purple100 }]}>
-                <MapPin size={24} color={colors.purple600} />
-              </View>
-            </View>
-          </View>
+          <StatCard
+            layout="inline"
+            label="Total Registros"
+            value={filteredAttendances.length}
+            icon={<Calendar size={24} color={colors.blue600} />}
+            iconBackground={colors.blue100}
+          />
+          <StatCard
+            layout="inline"
+            label="Horas Trabajadas"
+            value={`${totalHours.toFixed(1)}h`}
+            icon={<Clock size={24} color={colors.green600} />}
+            iconBackground={colors.green100}
+          />
+          <StatCard
+            layout="inline"
+            label="Sede Principal"
+            value={user.place.name}
+            valueStyle={styles.statValueSmall}
+            icon={<MapPin size={24} color={colors.purple600} />}
+            iconBackground={colors.purple100}
+          />
         </View>
 
         {/* Filtros */}
@@ -233,7 +179,7 @@ const EmployeeHistory: React.FC<EmployeeHistoryProps> = ({ user, onBack }) => {
                     <View style={styles.cellIconRow}>
                       <Calendar size={16} color={colors.gray400} />
                       <Text style={styles.cellValue}>
-                        {formatDate(item.work_date.toString())}
+                        {formatDate(item.work_date)}
                       </Text>
                     </View>
                   </View>
@@ -259,17 +205,7 @@ const EmployeeHistory: React.FC<EmployeeHistoryProps> = ({ user, onBack }) => {
                   </View>
 
                   {/* Horas */}
-                  {item.total_hours ? (
-                    <View style={styles.hoursWorkedBadge}>
-                      <Text style={styles.hoursWorkedText}>
-                        {item.total_hours.toFixed(2)}h
-                      </Text>
-                    </View>
-                  ) : (
-                    <View style={styles.inProgressBadge}>
-                      <Text style={styles.inProgressText}>En progreso</Text>
-                    </View>
-                  )}
+                  <HoursBadge totalHours={item.total_hours} variant="tag" />
                 </View>
               )}
               keyExtractor={(item) => item.id.toString()}

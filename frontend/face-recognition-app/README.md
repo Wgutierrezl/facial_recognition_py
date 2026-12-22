@@ -69,6 +69,7 @@ frontend/face-recognition-app/
 │   ├── EmployeeDashboard.tsx
 │   ├── EmployeeHistory.tsx
 │   ├── SiteSelection.tsx
+│   ├── ui/                      ← Piezas compartidas: AppHeader, BackButton, Dropdown, ErrorBox, HoursBadge, StatCard
 │   └── context/
 │       ├── AuthContext.tsx       ← Estado global de usuario autenticado
 │       ├── AttendanceContext.tsx ← Estado de asistencia activa
@@ -86,7 +87,10 @@ frontend/face-recognition-app/
 │   └── theme.ts                 ← Tokens de color compartidos
 ├── styles/                      ← StyleSheet por pantalla
 │   └── common.ts                ← Bloques compartidos (sombras, tarjetas, header, errores)
-├── __tests__/                   ← Jest: functions, context, components
+├── utils/
+│   ├── date.ts                  ← formatDate, weekStart
+│   └── attendance.ts            ← Filtros, suma de horas y estadísticas de asistencia
+├── __tests__/                   ← Jest: functions, context, components, utils
 └── hooks/                     ← use-color-scheme
 ```
 
@@ -142,6 +146,7 @@ Los tests viven en `__tests__/`:
 | `functions/` | Capa API con axios simulado: parámetros, multipart, mensajes de error y qué respuestas se tragan (401/404) |
 | `context/` | Login (contraseña y rostro), catálogo, estado de asistencia del día, marcar entrada/salida |
 | `components/` | Pantallas con contextos simulados: registro, panel de empleado, historial, panel de admin, captura facial |
+| `utils/` | Fechas, filtros de asistencia y cálculo de horas |
 
 La cámara no corre en Jest: `FacialVerification.test.tsx` simula `expo-camera`. El CI (`.github/workflows/frontend-ci.yml`) corre las tres verificaciones en cada PR que toque la app.
 

@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { colors } from '@/constants/theme';
-import { backButton, errorBox, formLabel, iconCircle, input, panel, screen, shadows } from './common';
+import { backButton, formLabel, iconCircle, input, panel, screen, shadows } from './common';
 
 export const styles = StyleSheet.create({
   container: screen,
@@ -14,13 +14,10 @@ export const styles = StyleSheet.create({
     marginHorizontal: 'auto',
     marginTop: 32,
   },
-  errorBox: errorBox.box,
-  errorText: errorBox.text,
   backButton: {
     ...backButton.button,
     marginBottom: 24,
   },
-  backButtonText: backButton.text,
   headerSection: {
     alignItems: 'center',
     marginBottom: 32,
@@ -60,39 +57,6 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 14,
-  },
-  pickerButton: {
-    ...input,
-    width: '100%',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  pickerButtonText: {
-    fontSize: 14,
-    color: colors.gray900,
-  },
-  pickerButtonPlaceholder: {
-    color: colors.gray400,
-  },
-  dropdownContainer: {
-    borderColor: colors.gray300,
-    borderWidth: 1,
-    borderRadius: 8,
-    marginTop: 8,
-    backgroundColor: colors.white,
-  },
-  dropdownItem: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomColor: colors.gray200,
-    borderBottomWidth: 1,
-  },
-  dropdownItemText: {
-    fontSize: 14,
-    color: colors.gray900,
-  },
-  dropdownItemTextMuted: {
-    color: colors.gray400,
   },
   facialContainer: {
     marginTop: 16,
