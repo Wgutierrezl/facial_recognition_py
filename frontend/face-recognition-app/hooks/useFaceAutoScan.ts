@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LogUser } from '@/functions/models/user';
 
-export type ScanStatus = 'idle' | 'scanning' | 'recognized' | 'failed';
+export type ScanStatus = 'idle' | 'scanning' | 'recognized' | 'failed' | 'stopped';
+
+// Thrown by onScan when another photo cannot help (for example, already checked in):
+// the scan ends at once and keeps the message.
+export class StopScan extends Error {}
 
 interface FaceAutoScanOptions {
   // Takes one photo from the camera.
   takePhoto: () => Promise<LogUser>;
-  // Sends the photo to the server; resolves true when the face was recognized.
+  // Sends the photo to the server; resolves true when the face was recognized,
+  // false to try another photo, or throws StopScan to end the scan.
   onScan: (photo: LogUser) => Promise<boolean>;
   // Pause between attempts.
   intervalMs?: number;
@@ -26,6 +31,7 @@ export function useFaceAutoScan({
 }: FaceAutoScanOptions) {
   const [status, setStatus] = useState<ScanStatus>('idle');
   const [attempt, setAttempt] = useState(0);
+  const [stopMessage, setStopMessage] = useState<string>();
   // Each round gets an id; a newer round or an unmount makes older loops stop.
   const round = useRef(0);
 
@@ -39,6 +45,7 @@ export function useFaceAutoScan({
 
     setStatus('scanning');
     setAttempt(0);
+    setStopMessage(undefined);
 
     (async () => {
       for (let n = 1; n <= maxAttempts; n++) {
@@ -49,7 +56,14 @@ export function useFaceAutoScan({
           const photo = await takePhoto();
           if (!active()) return;
           recognized = await onScan(photo);
-        } catch {
+        } catch (error) {
+          if (error instanceof StopScan) {
+            if (active()) {
+              setStopMessage(error.message);
+              setStatus('stopped');
+            }
+            return;
+          }
           // A camera or network hiccup counts as a failed attempt.
         }
         if (!active()) return;
@@ -63,5 +77,5 @@ export function useFaceAutoScan({
     })();
   }, [takePhoto, onScan, intervalMs, maxAttempts]);
 
-  return { status, attempt, maxAttempts, start };
+  return { status, attempt, maxAttempts, stopMessage, start };
 }

@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import { useFaceAutoScan } from '@/hooks/useFaceAutoScan';
+import { StopScan, useFaceAutoScan } from '@/hooks/useFaceAutoScan';
 import { LogUser } from '@/functions/models/user';
 
 const photo: LogUser = { image: { uri: 'file:///face.jpg', name: 'face.jpg', type: 'image/jpeg' } };
@@ -85,4 +85,23 @@ it('stops taking photos once unmounted', async () => {
   await new Promise((resolve) => setTimeout(resolve, 40));
 
   expect(takePhoto.mock.calls.length).toBeLessThanOrEqual(calls + 1);
+});
+
+it('stops at once with the message when a scan says to stop, without more photos', async () => {
+  const onScan = jest
+    .fn()
+    .mockResolvedValueOnce(false)
+    .mockRejectedValueOnce(new StopScan('You already checked in today at 08:00:00'));
+  const takePhoto = jest.fn(async () => photo);
+  const { result } = renderHook(() =>
+    useFaceAutoScan({ takePhoto, onScan, intervalMs: 1, maxAttempts: 10 }),
+  );
+
+  act(() => result.current.start());
+
+  await waitFor(() => expect(result.current.status).toBe('stopped'));
+  expect(result.current.stopMessage).toBe('You already checked in today at 08:00:00');
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(onScan).toHaveBeenCalledTimes(2);
+  expect(takePhoto).toHaveBeenCalledTimes(2);
 });

@@ -8,9 +8,12 @@ import { useFaceAutoScan } from '@/hooks/useFaceAutoScan';
 import Button from './ui/Button';
 
 interface FaceScannerProps {
-  // Sends one photo to the server; resolves true when the face was recognized.
+  // Sends one photo to the server; resolves true when the face was recognized,
+  // false to try again, or throws StopScan to end the scan with a message.
   onScan: (photo: LogUser) => Promise<boolean>;
   onCancel: () => void;
+  title?: string;
+  subtitle?: string;
   intervalMs?: number;
   maxAttempts?: number;
 }
@@ -18,9 +21,16 @@ interface FaceScannerProps {
 const OVAL_WIDTH = 240;
 const OVAL_HEIGHT = 300;
 
-// Face login without a capture button: the camera keeps taking silent photos
-// and the user gets in as soon as one is recognized.
-const FaceScanner: React.FC<FaceScannerProps> = ({ onScan, onCancel, intervalMs, maxAttempts }) => {
+// Face scan without a capture button (login, check-in, check-out): the camera keeps
+// taking silent photos until one is recognized.
+const FaceScanner: React.FC<FaceScannerProps> = ({
+  onScan,
+  onCancel,
+  intervalMs,
+  maxAttempts,
+  title = 'Escaneando rostro',
+  subtitle = 'Mira a la cámara y mantén tu cara dentro del óvalo',
+}) => {
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
 
@@ -35,7 +45,7 @@ const FaceScanner: React.FC<FaceScannerProps> = ({ onScan, onCancel, intervalMs,
   }, []);
 
   const scan = useFaceAutoScan({ takePhoto, onScan, intervalMs, maxAttempts });
-  const { status, attempt, start } = scan;
+  const { status, attempt, stopMessage, start } = scan;
 
   // Pulsing oval border while scanning, unless the user asked for reduced motion.
   const pulse = useRef(new Animated.Value(1)).current;
@@ -63,7 +73,11 @@ const FaceScanner: React.FC<FaceScannerProps> = ({ onScan, onCancel, intervalMs,
   }, [status, pulse]);
 
   const ringColor =
-    status === 'recognized' ? colors.emerald500 : status === 'failed' ? colors.red400 : colors.primaryTint;
+    status === 'recognized'
+      ? colors.emerald500
+      : status === 'failed' || status === 'stopped'
+        ? colors.red400
+        : colors.primaryTint;
 
   let body: React.ReactNode;
   if (!permission) {
@@ -79,8 +93,8 @@ const FaceScanner: React.FC<FaceScannerProps> = ({ onScan, onCancel, intervalMs,
   } else {
     body = (
       <>
-        <Text style={styles.title}>Escaneando rostro</Text>
-        <Text style={styles.subtitle}>Mira a la cámara y mantén tu cara dentro del óvalo</Text>
+        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.subtitle}>{subtitle}</Text>
 
         <View style={styles.ovalBox}>
           <View style={styles.oval}>
@@ -112,6 +126,12 @@ const FaceScanner: React.FC<FaceScannerProps> = ({ onScan, onCancel, intervalMs,
             <View style={styles.statusRow}>
               <XCircle size={22} color={colors.red400} />
               <Text style={styles.statusText}>No te reconocimos</Text>
+            </View>
+          )}
+          {status === 'stopped' && (
+            <View style={styles.statusRow}>
+              <XCircle size={22} color={colors.red400} />
+              <Text style={styles.statusText}>{stopMessage}</Text>
             </View>
           )}
         </View>
@@ -188,6 +208,7 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontSize: 16,
     fontWeight: '600',
+    flexShrink: 1,
   },
   actions: {
     width: '100%',

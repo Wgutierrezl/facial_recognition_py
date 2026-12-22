@@ -57,6 +57,25 @@ it('markExit alerts the backend message and rethrows', async () => {
   expect(Alert.alert).toHaveBeenCalledWith('Error', 'There is no open check-in for today');
 });
 
+it.each([
+  ['checkIn', 'RegisterEntrance', { place_id: 3, file: face }],
+  ['checkOut', 'RegisterExit', { file: face }],
+] as const)('%s calls the server and throws its error without alerting', async (method, fn, data) => {
+  const { result } = await renderWithToday(undefined);
+  const error = Object.assign(new Error('Face not recognized'), { status: 400 });
+  mocked(attendance[fn]).mockRejectedValueOnce(error).mockResolvedValueOnce({ id: 9 } as any);
+
+  await act(async () => {
+    await expect((result.current[method] as any)(data)).rejects.toBe(error);
+  });
+  await act(async () => {
+    await expect((result.current[method] as any)(data)).resolves.toEqual({ id: 9 });
+  });
+
+  expect(attendance[fn]).toHaveBeenCalledWith(data);
+  expect(Alert.alert).not.toHaveBeenCalled();
+});
+
 it('downloadReport alerts when the report fails', async () => {
   const { result } = await renderWithToday(undefined);
   mocked(attendance.DownloadExcelReport).mockRejectedValue(new Error('boom'));
