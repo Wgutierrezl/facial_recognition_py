@@ -81,7 +81,7 @@ async function login(user: any) {
   fireEvent.changeText(screen.getByPlaceholderText('tu@email.com'), user.email);
   fireEvent.changeText(screen.getByPlaceholderText('••••••'), 'secret');
   await act(async () => {
-    fireEvent.press(screen.getByText('Iniciar Sesión'));
+    fireEvent.press(screen.getByText('Iniciar sesión'));
   });
   return result;
 }
@@ -100,7 +100,7 @@ beforeEach(() => {
 it('sends a visitor without a session from /employee to login', async () => {
   const app = await renderApp('/employee');
   await waitFor(() => expect(app.getPathname()).toBe('/'));
-  expect(screen.getByText('Iniciar Sesión')).toBeTruthy();
+  expect(screen.getByText('Iniciar sesión')).toBeTruthy();
 });
 
 it('sends a visitor without a session from /admin to login', async () => {
@@ -114,7 +114,7 @@ it('lands an employee on /employee and replaces login in the history', async () 
   await waitFor(() => expect(app.getPathname()).toBe('/employee'));
   expect(screen.getByText('Marcar entrada')).toBeTruthy();
   expect(StorageService.saveRole).toHaveBeenCalledWith('employee');
-  expect(screen.queryByText('Iniciar Sesión')).toBeNull();
+  expect(screen.queryByText('Iniciar sesión')).toBeNull();
   expect(require('expo-router').router.canGoBack()).toBe(false);
 });
 
@@ -255,14 +255,14 @@ it.each([
   });
 
   await waitFor(() => expect(app.getPathname()).toBe('/'));
-  expect(screen.getByText('Iniciar Sesión')).toBeTruthy();
+  expect(screen.getByText('Iniciar sesión')).toBeTruthy();
   expect(StorageService.ClearSession).toHaveBeenCalled();
 });
 
 it('register opens from login and returns to it', async () => {
   const app = await renderApp();
 
-  fireEvent.press(screen.getByText('Regístrate aquí'));
+  fireEvent.press(screen.getByText('Regístrate'));
   await waitFor(() => expect(app.getPathname()).toBe('/register'));
   fireEvent.press(screen.getByText('Volver al login'));
   await waitFor(() => expect(app.getPathname()).toBe('/'));

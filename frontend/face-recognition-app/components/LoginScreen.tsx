@@ -1,11 +1,25 @@
-import React, { useCallback, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView } from 'react-native';
+import React, { useCallback, useRef, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { Eye, EyeOff, Lock, LogIn, Mail, ScanFace } from 'lucide-react-native';
 import { useAuthContext } from './context/AuthContext';
-import { LogIn, Scan } from 'lucide-react-native';
 import { styles } from '@/styles/LoginScreenStyles';
 import { colors } from '@/constants/theme';
+import Button from './ui/Button';
 import ErrorBox from './ui/ErrorBox';
 import FaceScanner from './FaceScanner';
+import HeroBackground from './login/HeroBackground';
+import IconField from './login/IconField';
+import { useKeyboardHeight } from './login/useKeyboardHeight';
 import { LoginDTO, LogUser, UserResponse } from '@/functions/models/user';
 
 interface LoginScreenProps {
@@ -13,23 +27,46 @@ interface LoginScreenProps {
   onNavigateToRegister: () => void;
 }
 
+// Share of the screen height taken by the indigo hero.
+const HERO_HEIGHT_RATIO = 0.42;
+
 const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister }) => {
   const { loginUser, loginWithFacial } = useAuthContext();
+  const { height: windowHeight } = useWindowDimensions();
+  const scrollRef = useRef<ScrollView>(null);
+  const passwordRef = useRef<TextInput>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showFacialVerification, setShowFacialVerification] = useState(false);
 
+  // The form sits at the bottom of the scroll view: bring it above the keyboard when it opens.
+  const scrollFormIntoView = useCallback(() => {
+    scrollRef.current?.scrollToEnd({ animated: true });
+  }, []);
+  const keyboardHeight = useKeyboardHeight(scrollFormIntoView);
+
+  const canSubmit = email.trim() !== '' && password !== '';
+
   const handleTraditionalLogin = async () => {
-    const data:LoginDTO={
-      email:email,
-      password:password
-    }
-    const user = await loginUser(data);
-    if (user) {
-      onLogin(user);
-    } else {
-      setError('Credenciales incorrectas');
+    if (!canSubmit || loading) return;
+    const data: LoginDTO = {
+      email: email.trim(),
+      password: password,
+    };
+    setError('');
+    setLoading(true);
+    try {
+      const user = await loginUser(data);
+      if (user) {
+        onLogin(user);
+      } else {
+        setError('Credenciales incorrectas');
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -55,96 +92,132 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister
 
   return (
     <View style={styles.container}>
+      <StatusBar style="light" />
+
       {/* Face login scans on its own: no capture button */}
       {showFacialVerification && (
         <FaceScanner onScan={handleFaceScan} onCancel={handleFacialVerificationCancel} />
       )}
 
-      <ScrollView 
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {/* Header */}
-        <View style={styles.headerSection}>
-          <View style={styles.iconContainer}>
-            <LogIn size={40} color={colors.white} />
-          </View>
-          <Text style={styles.headerTitle}>Control de Asistencia</Text>
-          <Text style={styles.headerSubtitle}>Ingresa para registrar tu asistencia</Text>
-        </View>
-
-        {/* Login Card */}
-        <View style={styles.loginCard}>
-          <ErrorBox message={error} />
-
-          {!showFacialVerification && (
-            <>
-              {/* Login Tradicional */}
-              <View style={styles.formContainer}>
-                <View>
-                  <Text style={styles.inputLabel}>Email</Text>
-                  <TextInput
-                    value={email}
-                    onChangeText={setEmail}
-                    style={styles.input}
-                    placeholder="tu@email.com"
-                    placeholderTextColor={colors.gray400}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                  />
-                </View>
-
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>Contraseña</Text>
-                  <TextInput
-                    value={password}
-                    onChangeText={setPassword}
-                    style={styles.input}
-                    placeholder="••••••"
-                    placeholderTextColor={colors.gray400}
-                    secureTextEntry
-                  />
-                </View>
-
-                <TouchableOpacity
-                  onPress={handleTraditionalLogin}
-                  style={styles.loginButton}
-                >
-                  <Text style={styles.loginButtonText}>Iniciar Sesión</Text>
-                </TouchableOpacity>
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={[
+            styles.scrollContent,
+            // iOS is handled by KeyboardAvoidingView; Android edge-to-edge does not resize the window.
+            Platform.OS === 'android' && { paddingBottom: keyboardHeight },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Hero */}
+          <View style={[styles.hero, { minHeight: windowHeight * HERO_HEIGHT_RATIO }]}>
+            <HeroBackground />
+            <View style={styles.heroContent}>
+              <View style={styles.brandTile}>
+                <ScanFace size={38} color={colors.white} strokeWidth={1.8} />
               </View>
+              <Text style={styles.appName} accessibilityRole="header">
+                Asistencia Facial
+              </Text>
+              <Text style={styles.tagline}>Marca tu jornada con solo mirar la cámara</Text>
 
-              {/* Divider */}
-              <View style={styles.dividerContainer}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>O continúa con</Text>
-              </View>
-
-              {/* Login Facial */}
-              <TouchableOpacity
+              <Pressable
                 onPress={handleFacialLogin}
-                style={styles.facialButton}
+                accessibilityRole="button"
+                accessibilityLabel="Entrar con mi rostro"
+                style={({ pressed }) => [styles.faceButton, pressed && styles.faceButtonPressed]}
               >
-                <Scan size={20} color={colors.primary} />
-                <Text style={styles.facialButtonText}>Reconocimiento Facial</Text>
-              </TouchableOpacity>
+                <ScanFace size={24} color={colors.primaryDark} />
+                <Text style={styles.faceButtonText}>Entrar con mi rostro</Text>
+              </Pressable>
+            </View>
+          </View>
 
-              {/* Registro */}
-              <View style={styles.registrationPrompt}>
-                <Text style={styles.promptText}>
-                  ¿No tienes cuenta?{' '}
-                  <Text
-                    onPress={onNavigateToRegister}
-                    style={styles.promptLink}
-                  >
-                    Regístrate aquí
-                  </Text>
-                </Text>
+          {/* Email and password sheet */}
+          <View style={styles.sheet}>
+            <View style={styles.sheetContent}>
+              <ErrorBox message={error} />
+
+              <View style={styles.dividerRow}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>O ingresa con tu correo</Text>
+                <View style={styles.dividerLine} />
               </View>
-            </>
-          )}
-        </View>
-      </ScrollView>
+
+              <IconField
+                label="Correo electrónico"
+                icon={<Mail size={20} color={colors.gray400} />}
+                value={email}
+                onChangeText={setEmail}
+                placeholder="tu@email.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                textContentType="emailAddress"
+                returnKeyType="next"
+                onSubmitEditing={() => passwordRef.current?.focus()}
+                submitBehavior="submit"
+              />
+
+              <IconField
+                ref={passwordRef}
+                label="Contraseña"
+                icon={<Lock size={20} color={colors.gray400} />}
+                value={password}
+                onChangeText={setPassword}
+                placeholder="••••••"
+                secureTextEntry={!passwordVisible}
+                autoCapitalize="none"
+                autoComplete="password"
+                textContentType="password"
+                returnKeyType="go"
+                onSubmitEditing={handleTraditionalLogin}
+                trailing={
+                  <Pressable
+                    onPress={() => setPasswordVisible((visible) => !visible)}
+                    accessibilityRole="button"
+                    accessibilityLabel={passwordVisible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    hitSlop={8}
+                    style={styles.eyeButton}
+                  >
+                    {passwordVisible ? (
+                      <EyeOff size={20} color={colors.gray500} />
+                    ) : (
+                      <Eye size={20} color={colors.gray500} />
+                    )}
+                  </Pressable>
+                }
+              />
+
+              <Button
+                label="Iniciar sesión"
+                variant="primary"
+                icon={<LogIn size={20} color={colors.white} />}
+                onPress={handleTraditionalLogin}
+                loading={loading}
+                disabled={!canSubmit}
+                style={styles.submitButton}
+              />
+
+              <View style={styles.footer}>
+                <Text style={styles.footerText}>¿No tienes cuenta?</Text>
+                <Pressable
+                  onPress={onNavigateToRegister}
+                  accessibilityRole="link"
+                  accessibilityLabel="Regístrate"
+                  hitSlop={8}
+                >
+                  <Text style={styles.footerLink}>Regístrate</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 };
