@@ -55,3 +55,22 @@ class Attendance:
     face_verified: str = "yes"
     user: User | None = None
     place: Place | None = None
+
+
+# Clock formats the organization can show times in.
+TIME_FORMAT_12H = "12h"
+TIME_FORMAT_24H = "24h"
+TIME_FORMATS = (TIME_FORMAT_12H, TIME_FORMAT_24H)
+
+
+@dataclass(frozen=True)
+class OrganizationSettings:
+    """Settings chosen by an admin that apply to every user."""
+
+    time_format: str = TIME_FORMAT_24H
+
+    def __post_init__(self) -> None:
+        if self.time_format not in TIME_FORMATS:
+            raise ValueError(
+                f"time_format must be one of {', '.join(TIME_FORMATS)}, got {self.time_format!r}"
+            )

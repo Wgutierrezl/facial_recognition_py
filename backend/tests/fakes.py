@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 from io import BytesIO
 
 from app.application.dto import AttendanceFilter, ReportRow, StoredPhoto
-from app.domain.entities import Area, Attendance, Place, Role, User
+from app.domain.entities import Area, Attendance, OrganizationSettings, Place, Role, User
 from app.domain.errors import (
     DuplicateNameError,
     EnrollmentPhotosMismatchError,
@@ -272,3 +272,17 @@ class InMemoryPhotoStorage:
 
     def get(self, user_id: str) -> StoredPhoto | None:
         return self.photos.get(user_id)
+
+
+class InMemorySettingsRepository:
+    """In-memory organization settings; defaults until something is saved."""
+
+    def __init__(self):
+        self.saved: OrganizationSettings | None = None
+
+    def get(self) -> OrganizationSettings:
+        return self.saved or OrganizationSettings()
+
+    def save(self, settings: OrganizationSettings) -> OrganizationSettings:
+        self.saved = settings
+        return settings

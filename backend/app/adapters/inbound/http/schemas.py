@@ -6,6 +6,7 @@ Examples here are what Swagger UI (/docs) shows and pre-fills.
 from __future__ import annotations
 
 from datetime import date, time
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -95,6 +96,20 @@ class AttendanceResponse(_Model):
     face_verified: str = Field(
         description="Id of the face that was verified at check-in.",
         examples=["b1e0c7d4-5a2f-4f8e-9c3d-7a6b5e4d3c2b"],
+    )
+
+
+class SettingsUpdate(BaseModel):
+    time_format: Literal["12h", "24h"] = Field(
+        description="How every user sees times: `12h` (2:30 PM) or `24h` (14:30).",
+        examples=["12h"],
+    )
+
+
+class SettingsResponse(_Model):
+    time_format: Literal["12h", "24h"] = Field(
+        description="How every user sees times: `12h` (2:30 PM) or `24h` (14:30).",
+        examples=["24h"],
     )
 
 

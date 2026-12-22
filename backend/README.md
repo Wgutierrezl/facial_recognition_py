@@ -61,6 +61,8 @@ Swagger documents every operation with examples and its error responses, so it i
 | `GET` / `POST` | `/api/roles` | GET no · POST JWT · admin | JSON: `{ name }` | `200` `RoleResponse[]` / `201` `RoleResponse` |
 | `GET` / `POST` | `/api/areas` | GET no · POST JWT · admin | JSON: `{ name }` | `200` `AreaResponse[]` / `201` `AreaResponse` |
 | `GET` / `POST` | `/api/places` | GET no · POST JWT · admin | JSON: `{ name, latitude, longitude, radius_meters }` | `200` `PlaceResponse[]` / `201` `PlaceResponse` |
+| `GET` | `/api/settings` | JWT | — | `200` `{ "time_format": "24h" }` (organization-wide; `24h` until an admin changes it) |
+| `PUT` | `/api/settings` | JWT · admin | JSON: `{ time_format }`, `"12h"` or `"24h"` | `200` the saved settings, same shape as `GET`. Any other value: `422`. Stored in the `app_settings` table (created on startup). |
 | `GET` | `/health` | No | — | `200` `{ "status": "ok" }` |
 
 `SessionResponse` is `{ user_id, name, role, token }`. Send the token as `Authorization: Bearer <token>`.

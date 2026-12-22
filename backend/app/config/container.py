@@ -25,6 +25,7 @@ from app.adapters.outbound.sqlalchemy.repositories import (
     SqlAlchemyFaceEmbeddingStore,
     SqlAlchemyPlaceRepository,
     SqlAlchemyRoleRepository,
+    SqlAlchemySettingsRepository,
     SqlAlchemyUserRepository,
 )
 from app.adapters.outbound.storage.local import LocalPhotoStorage
@@ -48,6 +49,7 @@ from app.application.use_cases.bootstrap import BootstrapAdmin
 from app.application.use_cases.catalog import AreaUseCases, PlaceUseCases, RoleUseCases
 from app.application.use_cases.demo_seed import SeedDemoData
 from app.application.use_cases.face_gallery import ResetFaceGallery
+from app.application.use_cases.settings import GetSettings, UpdateSettings
 from app.application.use_cases.users import (
     ChangeUserRole,
     GetUserPhoto,
@@ -230,6 +232,12 @@ class Container:
 
     def get_user_photo(self, session: Session) -> GetUserPhoto:
         return GetUserPhoto(self.photo_storage)
+
+    def get_settings(self, session: Session) -> GetSettings:
+        return GetSettings(SqlAlchemySettingsRepository(session))
+
+    def update_settings(self, session: Session) -> UpdateSettings:
+        return UpdateSettings(SqlAlchemySettingsRepository(session))
 
     def register_entrance(self, session: Session) -> RegisterEntrance:
         return RegisterEntrance(

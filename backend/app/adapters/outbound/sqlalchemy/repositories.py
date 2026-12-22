@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.adapters.outbound.sqlalchemy import mappers
 from app.adapters.outbound.sqlalchemy.models import (
+    AppSettingModel,
     AreaModel,
     AttendanceModel,
     FaceEmbeddingModel,
@@ -21,7 +22,7 @@ from app.adapters.outbound.sqlalchemy.models import (
     UserModel,
 )
 from app.application.dto import AttendanceFilter
-from app.domain.entities import Area, Attendance, Place, Role, User
+from app.domain.entities import Area, Attendance, OrganizationSettings, Place, Role, User
 from app.domain.errors import DuplicateNameError
 
 
@@ -190,6 +191,27 @@ class SqlAlchemyAttendanceRepository(_SqlAlchemyRepository):
         if criteria.end_date:
             query = query.filter(AttendanceModel.work_date <= criteria.end_date)
         return [mappers.attendance_to_domain(r) for r in query.all()]
+
+
+class SqlAlchemySettingsRepository(_SqlAlchemyRepository):
+    """Stores each organization setting as a key/value row in ``app_settings``."""
+
+    _TIME_FORMAT = "time_format"
+
+    def get(self) -> OrganizationSettings:
+        row = self._session.get(AppSettingModel, self._TIME_FORMAT)
+        if row is None:
+            return OrganizationSettings()
+        return OrganizationSettings(time_format=row.value)
+
+    def save(self, settings: OrganizationSettings) -> OrganizationSettings:
+        row = self._session.get(AppSettingModel, self._TIME_FORMAT)
+        if row is None:
+            self._session.add(AppSettingModel(key=self._TIME_FORMAT, value=settings.time_format))
+        else:
+            row.value = settings.time_format
+        self._session.commit()
+        return self.get()
 
 
 class SqlAlchemyFaceEmbeddingStore:

@@ -19,6 +19,7 @@ ADMIN_ONLY = [
     ("patch", "/api/users/some-user/role", {"role_id": 1}, 404),
     ("get", "/api/attendance", None, 200),
     ("get", "/api/attendance/report", None, 404),
+    ("put", "/api/settings", {"time_format": "12h"}, 200),
 ]
 CASES = [case[:3] for case in ADMIN_ONLY]
 
