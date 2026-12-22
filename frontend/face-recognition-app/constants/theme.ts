@@ -60,4 +60,41 @@ export const colors = {
   redBorder: 'rgba(248, 113, 113, 0.3)',
   whiteTranslucent: 'rgba(255, 255, 255, 0.2)',
   whiteMuted: 'rgba(255, 255, 255, 0.8)',
+
+  // Style A (indigo): semantic tokens. New and restyled code uses these names.
+  primary: '#4F46E5',
+  primaryDark: '#4338CA',
+  primarySoft: '#EEF2FF',
+  primaryTint: '#E0E7FF',
+  background: '#F5F6FB',
+  surface: '#ffffff',
+  text: '#111827',
+  textMuted: '#6B7280',
+  border: '#E5E7EB',
+  success: '#047857',
+  successSoft: '#D1FAE5',
+  warning: '#92400E',
+  warningSoft: '#FEF3C7',
+  danger: '#B91C1C',
+  dangerSoft: '#FEE2E2',
+  onPrimaryMuted: 'rgba(255, 255, 255, 0.18)',
+} as const;
+
+// Corner radius scale.
+export const radius = {
+  sm: 10,
+  md: 14,
+  lg: 18,
+  xl: 28,
+  pill: 999,
+} as const;
+
+// Spacing scale, in px.
+export const spacing = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
+  xxl: 32,
 } as const;

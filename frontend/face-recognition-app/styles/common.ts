@@ -1,77 +1,76 @@
 import type { TextStyle, ViewStyle } from 'react-native';
-import { colors } from '@/constants/theme';
+import { colors, radius } from '@/constants/theme';
 
 // Style blocks repeated across screens. They are plain objects so each screen
 // can spread them into its own StyleSheet and add what is specific to it.
 
 export const shadows = {
   sm: {
-    elevation: 2,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 1,
+    elevation: 1,
+    shadowColor: colors.text,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
   },
   md: {
-    elevation: 4,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
+    elevation: 3,
+    shadowColor: colors.text,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.07,
+    shadowRadius: 16,
   },
   lg: {
-    elevation: 5,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
+    elevation: 6,
+    shadowColor: colors.text,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.09,
+    shadowRadius: 24,
   },
   button: {
-    elevation: 4,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
+    elevation: 3,
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
   },
 } satisfies Record<string, ViewStyle>;
 
 // White card used for stats, filters and lists.
 export const card: ViewStyle = {
-  backgroundColor: colors.white,
-  borderRadius: 12,
+  backgroundColor: colors.surface,
+  borderRadius: radius.lg,
   ...shadows.md,
 };
 
 // Larger white card that holds a whole form or the clock.
 export const panel: ViewStyle = {
-  backgroundColor: colors.white,
-  borderRadius: 16,
+  backgroundColor: colors.surface,
+  borderRadius: radius.xl,
   ...shadows.lg,
-  paddingHorizontal: 32,
-  paddingVertical: 32,
+  paddingHorizontal: 28,
+  paddingVertical: 28,
 };
 
 // Screen background behind the employee and auth screens.
 export const screen: ViewStyle = {
   flex: 1,
-  backgroundColor: colors.sky50,
+  backgroundColor: colors.background,
 };
 
 // Top bar with the user's avatar and the logout button.
 export const header = {
   bar: {
-    backgroundColor: colors.white,
-    ...shadows.sm,
+    backgroundColor: colors.primary,
+    borderBottomLeftRadius: radius.xl,
+    borderBottomRightRadius: radius.xl,
   },
-  border: {
-    borderBottomWidth: 1,
-    borderBottomColor: colors.gray200,
-  },
+  border: {},
   content: {
     maxWidth: 1280,
     marginHorizontal: 'auto',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 24,
   },
   row: {
     flexDirection: 'row',
@@ -81,14 +80,16 @@ export const header = {
   user: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: 12,
+    flexShrink: 1,
   },
   avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.onPrimaryMuted,
   },
   avatarText: {
     color: colors.white,
@@ -96,40 +97,40 @@ export const header = {
     fontSize: 16,
   },
   userInfo: {
-    marginRight: 16,
+    flexShrink: 1,
   },
   userName: {
-    fontWeight: '600',
-    color: colors.gray900,
-    fontSize: 14,
+    fontWeight: '700',
+    color: colors.white,
+    fontSize: 18,
   },
   userSubtitle: {
-    fontSize: 12,
-    color: colors.gray600,
+    fontSize: 13,
+    color: colors.primaryTint,
   },
   logoutButton: {
-    flexDirection: 'row',
+    width: 44,
+    height: 44,
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    backgroundColor: colors.onPrimaryMuted,
   },
 } satisfies Record<string, ViewStyle | TextStyle>;
 
 // Red box that shows a form error.
 export const errorBox = {
   box: {
-    backgroundColor: colors.red100,
+    backgroundColor: colors.dangerSoft,
     borderColor: colors.red300,
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: radius.md,
     paddingHorizontal: 12,
     paddingVertical: 12,
     marginBottom: 16,
   },
   text: {
-    color: colors.red700,
+    color: colors.danger,
     fontSize: 14,
   },
 } satisfies Record<string, ViewStyle | TextStyle>;
@@ -149,36 +150,36 @@ export const backButton = {
 
 // Label above a form field.
 export const formLabel: TextStyle = {
-  fontSize: 12,
-  fontWeight: '500',
-  color: colors.gray700,
+  fontSize: 13,
+  fontWeight: '600',
+  color: colors.text,
   marginBottom: 8,
 };
 
-// Bordered text field.
-export const input: TextStyle = {
-  borderColor: colors.gray300,
-  borderWidth: 1,
-  borderRadius: 8,
-  backgroundColor: colors.white,
-};
+// Bordered text field. Only view properties, so it fits a TextInput and the dropdown's TouchableOpacity.
+export const input = {
+  borderColor: colors.border,
+  borderWidth: 1.5,
+  borderRadius: radius.md,
+  backgroundColor: colors.surface,
+} satisfies ViewStyle;
 
 // Label and figure inside a stat card.
 export const stat = {
   card: {
     ...card,
-    paddingHorizontal: 24,
-    paddingVertical: 24,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
   },
   label: {
-    fontSize: 12,
-    color: colors.gray600,
+    fontSize: 13,
+    color: colors.textMuted,
     marginBottom: 4,
   },
   value: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: colors.gray900,
+    fontSize: 26,
+    fontWeight: '800',
+    color: colors.text,
   },
 } satisfies Record<string, ViewStyle | TextStyle>;
 
@@ -186,7 +187,7 @@ export const stat = {
 export const iconCircle: ViewStyle = {
   paddingHorizontal: 12,
   paddingVertical: 12,
-  backgroundColor: colors.blue100,
+  backgroundColor: colors.primarySoft,
   borderRadius: 50,
   marginBottom: 16,
 };
