@@ -8,6 +8,7 @@ Checks: no test runner in the app; every task gates on `npx tsc --noEmit` (green
 
 - S1: "ve revisando el frontend, y si puedes, ve metiéndole un refacfor, porque también esta sucio"
 - S2 (assumption): behavior-preserving. Bugs found during the audit are fixed only in separate, signed-off tasks.
+- S3: fix the six audit bugs on this branch, one commit each. Walter: "Claro, hay que arreglarlos"
 
 ## Tasks
 
@@ -19,7 +20,7 @@ Checks: no test runner in the app; every task gates on `npx tsc --noEmit` (green
 - [ ] T6 (S1, inline): split AdminDashboard, RegisterScreen, FacialVerification.
 - [ ] T7 (pending decision): expo-router routes instead of `useState` screen switching.
 - [ ] T8 (pending decision): remove unused npm deps (`lucide-react`, `sweetalert2`, `tailwindcss`, `buffer`); needs `npm install` to refresh the lockfile.
-- [ ] T9 (pending decision): audit bugs: EmployeeDashboard interval never cleared; RegisterScreen reports success without awaiting; addPlace/addArea not awaited and lists never refresh; facial login does not save `userId`; history shows the user's home place instead of the attendance place; FacialVerification shows "registrada correctamente" before the server confirms.
+- [x] T9 (S3, inline): audit bugs, one commit each (5d18253, e090a2d, 02ce80d, f18e831, 354083c, HEAD): EmployeeDashboard interval never cleared; RegisterScreen reports success without awaiting; addPlace/addArea not awaited and lists never refresh; facial login does not save `userId`; history shows the user's home place instead of the attendance place; FacialVerification shows "registrada correctamente" before the server confirms.
 
 ## Log
 
@@ -27,3 +28,5 @@ Checks: no test runner in the app; every task gates on `npx tsc --noEmit` (green
 - L2: read-only audit done. Baseline: tsc green, lint 0 errors / 20 warnings.
 - L3: T1 done in ca8f90a-amended (template files, `typecheck` script added).
 - L4: T2 done together with most of T5, because the dead code lived in the API layer: `toApiError`, `imagePart` and `MULTIPART` helpers in `api_function.ts`; `role_functions.ts`, `GetAttendanceByUserId`, `getUserId`, `skipAuth` and unused context members removed; models typed (`ImageFile`, `work_date: string`, `total_hours: number`). Each function keeps its swallow-or-throw contract. Copy change: every "no response" error now reads "No se pudo conectar con el servidor. Verifica tu conexión.". tsc green, lint 0 errors / 2 warnings (both exhaustive-deps; the EmployeeDashboard one is the T9 interval bug).
+- L5 (2026-12-21): "Claro, hay que arreglarlos" (fix the 6 audit bugs here, one commit each).
+- L6: T9 done. Interval cleared in its own effect, with `refreshMyAttendances` made stable via useCallback. Register awaits the result and disables the button while it sends. New `refreshCatalog` in AuthContext runs after a place or area is created. Both logins share `startSession`, which saves the userId. History shows `item.place`. FacialVerification copy now says "¡Rostro capturado!" / "Enviando para verificación..." and the error says "No se pudo capturar el rostro". tsc green, lint clean. Not yet checked on a device.
