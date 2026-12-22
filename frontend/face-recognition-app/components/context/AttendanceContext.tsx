@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useState } from "react";
+import { createContext, ReactNode, useCallback, useContext, useState } from "react";
 import { Alert } from "react-native";
 
 import {
@@ -32,7 +32,8 @@ export const AttendanceProvider = ({ children }: { children: ReactNode }) => {
   const [attendances, setAttendances] = useState<AttendanceResponse[]>([]);
   const [actualAttendance, setActualAttendance] = useState<AttendanceResponse | void>();
 
-  const refreshMyAttendances = async () => {
+  // Stable identity, so screens can load it from an effect.
+  const refreshMyAttendances = useCallback(async () => {
     try {
       const [history, today] = await Promise.all([GetMyAttendance(), GetActualAttendance()]);
       setAttendances(history);
@@ -40,7 +41,7 @@ export const AttendanceProvider = ({ children }: { children: ReactNode }) => {
     } catch (error: any) {
       Alert.alert(`ha ocurrido un error inesperado ${error.message}`);
     }
-  };
+  }, []);
 
   // Runs a face-verified check-in or check-out, then reloads today's state.
   // Shows the outcome and rethrows failures so the caller can reset its flow.

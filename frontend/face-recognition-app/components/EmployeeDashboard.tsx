@@ -40,16 +40,13 @@ const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
   } = useAttendanceContext();
 
   React.useEffect(() => {
-    const data=async () => {
-      const timer = setInterval(() => {
-        setCurrentTime(new Date());
-      }, 1000);
-      await refreshMyAttendances()
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(timer);
-    }
-    data()
-    
   }, []);
+
+  React.useEffect(() => {
+    refreshMyAttendances();
+  }, [refreshMyAttendances]);
 
   const formattedTime = currentTime.toLocaleTimeString('es-ES', {
     hour: '2-digit',
