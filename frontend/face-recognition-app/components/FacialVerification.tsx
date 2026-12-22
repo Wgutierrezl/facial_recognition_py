@@ -23,8 +23,12 @@ interface FacialVerificationProps {
 }
 
 // Full-screen dark modal that hosts every step of the verification.
-const VerificationModal: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <Modal visible transparent animationType="fade">
+// The Android back button cancels, like the "Cancelar" buttons.
+const VerificationModal: React.FC<{ children: React.ReactNode; onClose: () => void }> = ({
+  children,
+  onClose,
+}) => (
+  <Modal visible transparent animationType="fade" onRequestClose={onClose}>
     <View style={styles.overlay}>
       <View style={styles.container}>{children}</View>
     </View>
@@ -42,7 +46,7 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
   // Waiting for the camera permission
   if (!permission) {
     return (
-      <VerificationModal>
+      <VerificationModal onClose={onCancel}>
         <ActivityIndicator size="large" color={colors.blue400} />
         <Text style={styles.statusText}>
           Cargando cámara...
@@ -54,7 +58,7 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
   // Camera permission denied
   if (!permission.granted) {
     return (
-      <VerificationModal>
+      <VerificationModal onClose={onCancel}>
         <Text style={styles.permissionText}>
           Se requiere acceso a la cámara
         </Text>
@@ -77,7 +81,7 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
   }
 
   return (
-    <VerificationModal>
+    <VerificationModal onClose={onCancel}>
       {/* Mantener la cámara SIEMPRE montada - solo ocultar visualmente */}
       <View style={[
         styles.cameraWrapper,

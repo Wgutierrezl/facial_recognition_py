@@ -26,7 +26,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ name, subtitle, avatarColor, onLo
           <Text style={header.userSubtitle}>{subtitle}</Text>
         </View>
       </View>
-      <TouchableOpacity onPress={onLogout} style={header.logoutButton}>
+      <TouchableOpacity onPress={onLogout} style={header.logoutButton} accessibilityLabel="Cerrar sesión">
         <LogOut size={20} color={colors.gray700} />
       </TouchableOpacity>
     </View>
