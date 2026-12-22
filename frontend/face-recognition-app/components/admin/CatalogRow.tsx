@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { colors, radius, spacing } from '@/constants/theme';
 import { input, shadows } from '@/styles/common';
 import Button from '../ui/Button';
@@ -33,7 +33,8 @@ type Kind = 'places' | 'areas';
 
 const noun = (kind: CatalogKind) => (kind.items.length === 1 ? kind.noun[0] : kind.noun[1]);
 
-// Compact "N sedes · M áreas" card with the buttons to add a place or an area.
+// Compact "N sedes · M áreas" card with the buttons to add a place or an area
+// (each opens a dialog).
 // Tapping a count lists the names of that catalog only.
 const CatalogRow: React.FC<CatalogRowProps> = ({ places, areas, onAdded }) => {
   const [adding, setAdding] = useState<Kind | null>(null);
@@ -110,22 +111,33 @@ const CatalogRow: React.FC<CatalogRowProps> = ({ places, areas, onAdded }) => {
         </View>
       )}
 
-      {adding && (
-        <View style={styles.form}>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder={kinds[adding].placeholder}
-            placeholderTextColor={colors.gray400}
-            style={styles.input}
-            autoFocus
-          />
-          <View style={styles.formButtons}>
-            <Button label="Agregar" onPress={handleAdd} style={styles.formButton} />
-            <Button label="Cancelar" variant="secondary" onPress={handleCancel} style={styles.formButton} />
-          </View>
+      {/* The form is a dialog pinned to the top of the screen: the keyboard rises
+          from the bottom, so it never covers the input. The row itself sits at the
+          end of a long scroll view, where an inline input ends up under the keyboard. */}
+      <Modal visible={adding !== null} transparent animationType="fade" onRequestClose={handleCancel}>
+        <View style={styles.backdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={handleCancel} accessibilityLabel="Cerrar" />
+          {adding && (
+            <View style={styles.dialog}>
+              <Text style={styles.dialogTitle}>{`Nueva ${kinds[adding].noun[0]}`}</Text>
+              <TextInput
+                value={name}
+                onChangeText={setName}
+                placeholder={kinds[adding].placeholder}
+                placeholderTextColor={colors.gray400}
+                style={styles.input}
+                returnKeyType="done"
+                onSubmitEditing={handleAdd}
+                autoFocus
+              />
+              <View style={styles.formButtons}>
+                <Button label="Agregar" onPress={handleAdd} style={styles.formButton} />
+                <Button label="Cancelar" variant="secondary" onPress={handleCancel} style={styles.formButton} />
+              </View>
+            </View>
+          )}
         </View>
-      )}
+      </Modal>
     </View>
   );
 };
@@ -201,12 +213,24 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: colors.text,
   },
-  form: {
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(17,24,39,0.45)',
+    justifyContent: 'flex-start',
+    paddingTop: 96,
+    paddingHorizontal: spacing.lg,
+  },
+  dialog: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.xl,
     gap: spacing.md,
+    ...shadows.lg,
+  },
+  dialogTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.text,
   },
   input: {
     ...input,

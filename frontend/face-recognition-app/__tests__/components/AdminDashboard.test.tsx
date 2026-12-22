@@ -169,3 +169,15 @@ it('lists only the places when the place count is pressed, and only the areas fo
   expect(screen.queryByText('IT', { exact: true })).toBeNull();
   await waitFor(() => expect(screen.getByText('Entrada 07:58 · HQ')).toBeTruthy());
 });
+
+it('asks for the new place name in a dialog that "Cancelar" closes', async () => {
+  renderDashboard();
+
+  fireEvent.press(screen.getByLabelText('Agregar sede'));
+  expect(screen.getByText('Nueva sede')).toBeTruthy();
+
+  fireEvent.press(screen.getByText('Cancelar'));
+  expect(screen.queryByText('Nueva sede')).toBeNull();
+  expect(screen.queryByPlaceholderText('Nombre de la sede')).toBeNull();
+  await waitFor(() => expect(screen.getByText('Entrada 07:58 · HQ')).toBeTruthy());
+});
