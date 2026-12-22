@@ -38,6 +38,15 @@ export function inMonthOf(attendances: AttendanceResponse[], now: Date = new Dat
   });
 }
 
+// Newest work day first and, within a day, the latest entry first. Returns a new array.
+function sortByEntryDesc(attendances: AttendanceResponse[]): AttendanceResponse[] {
+  return [...attendances].sort(
+    (a, b) =>
+      new Date(b.work_date).getTime() - new Date(a.work_date).getTime() ||
+      String(b.entry_time ?? '').localeCompare(String(a.entry_time ?? ''))
+  );
+}
+
 // Admin panel filters; an empty filter keeps every attendance. Sorted newest first.
 export function filterAttendances(
   attendances: AttendanceResponse[],
@@ -61,7 +70,7 @@ export function filterAttendances(
     filtered = filtered.filter((att) => att.work_date.toString() <= endDate);
   }
 
-  return sortByDateDesc(filtered);
+  return sortByEntryDesc(filtered);
 }
 
 // Employee history range; a custom range applies only once both dates are set. Sorted newest first.

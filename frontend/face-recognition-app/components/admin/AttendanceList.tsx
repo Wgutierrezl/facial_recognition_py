@@ -4,13 +4,24 @@ import { Download } from 'lucide-react-native';
 import { colors, radius, spacing } from '@/constants/theme';
 import { shadows } from '@/styles/common';
 import { AttendanceResponse } from '@/functions/models/attendance';
-import { dateKey, shortTime } from '@/utils/attendance';
+import { dateKey, Period, shortTime } from '@/utils/attendance';
 import { formatDate } from '@/utils/date';
 import Badge from '../ui/Badge';
+import Pager, { usePagedList } from '../ui/Pager';
 import UserAvatar from '../ui/UserAvatar';
+
+const PAGE_SIZE = 10;
+
+const TITLES: Record<Period, string> = {
+  today: 'Asistencias de hoy',
+  week: 'Asistencias de la semana',
+  month: 'Asistencias del mes',
+};
 
 interface AttendanceListProps {
   attendances: AttendanceResponse[];
+  // Active period chip; names the section.
+  period?: Period;
   // Downloads the Excel report of the filtered attendances.
   onExport: () => void;
 }
@@ -45,14 +56,16 @@ const AttendanceRow: React.FC<{ attendance: AttendanceResponse; today: string }>
   );
 };
 
-// Filtered attendances of every employee, with the Excel export in the section header.
-const AttendanceList: React.FC<AttendanceListProps> = ({ attendances, onExport }) => {
+// Filtered attendances of every employee, 10 per page, with the Excel export in the
+// section header. Any change of the list (filters, period) goes back to the first page.
+const AttendanceList: React.FC<AttendanceListProps> = ({ attendances, period, onExport }) => {
   const today = dateKey(new Date());
+  const paged = usePagedList(attendances, PAGE_SIZE);
   return (
     <View style={styles.section}>
       <View style={styles.header}>
-        <Text style={styles.title}>
-          Asistencias <Text style={styles.count}>({attendances.length})</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          {period ? TITLES[period] : 'Asistencias'} <Text style={styles.count}>({attendances.length})</Text>
         </Text>
         <TouchableOpacity
           onPress={onExport}
@@ -70,10 +83,12 @@ const AttendanceList: React.FC<AttendanceListProps> = ({ attendances, onExport }
           <Text style={styles.emptyText}>No hay registros para mostrar</Text>
         </View>
       ) : (
-        attendances.map((attendance, index) => (
+        paged.items.map((attendance, index) => (
           <AttendanceRow key={attendance.id || `attendance-${index}`} attendance={attendance} today={today} />
         ))
       )}
+
+      <Pager {...paged} />
     </View>
   );
 };

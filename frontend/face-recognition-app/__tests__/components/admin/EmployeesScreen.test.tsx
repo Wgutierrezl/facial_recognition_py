@@ -40,3 +40,46 @@ it('shows the empty state when nobody is registered', () => {
 
   expect(screen.getByText('No hay empleados registrados')).toBeTruthy();
 });
+
+const many = (count: number) =>
+  Array.from({ length: count }, (_, index) =>
+    employee(`u${index + 1}`, `Persona ${index + 1}`, `persona${index + 1}@example.com`)
+  );
+
+it('shows 10 employees per page with a pager', () => {
+  render(<EmployeesScreen employees={many(25)} onBack={jest.fn()} />);
+
+  expect(screen.getByText('Persona 10')).toBeTruthy();
+  expect(screen.queryByText('Persona 11')).toBeNull();
+  expect(screen.getByText('Página 1 de 3')).toBeTruthy();
+
+  fireEvent.press(screen.getByRole('button', { name: 'Página siguiente' }));
+  expect(screen.getByText('Persona 11')).toBeTruthy();
+  expect(screen.queryByText('Persona 10')).toBeNull();
+});
+
+it('searches by name or email and goes back to the first page', () => {
+  render(<EmployeesScreen employees={many(25)} onBack={jest.fn()} />);
+  fireEvent.press(screen.getByRole('button', { name: 'Página siguiente' }));
+
+  fireEvent.changeText(screen.getByPlaceholderText('Buscar por nombre o correo'), 'persona2');
+
+  // persona2, persona20..persona25 by email.
+  expect(screen.getByText('Persona 2')).toBeTruthy();
+  expect(screen.getByText('Persona 25')).toBeTruthy();
+  expect(screen.queryByText('Persona 3')).toBeNull();
+  expect(screen.queryByText(/^Página/)).toBeNull();
+
+  fireEvent.changeText(screen.getByPlaceholderText('Buscar por nombre o correo'), 'persona 1');
+  expect(screen.getByText('Persona 1')).toBeTruthy();
+  expect(screen.getByText('Página 1 de 2')).toBeTruthy();
+});
+
+it('says "Sin resultados" when the search matches nobody', () => {
+  render(<EmployeesScreen employees={many(3)} onBack={jest.fn()} />);
+
+  fireEvent.changeText(screen.getByPlaceholderText('Buscar por nombre o correo'), 'zzz');
+
+  expect(screen.getByText('Sin resultados')).toBeTruthy();
+  expect(screen.queryByText('Persona 1')).toBeNull();
+});

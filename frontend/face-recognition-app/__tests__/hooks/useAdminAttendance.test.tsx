@@ -28,8 +28,23 @@ beforeEach(() => {
   (useAttendanceContext as jest.Mock).mockReturnValue({ downloadReport });
 });
 
+// Renders the hook showing every date: it opens on today, and the fixtures are older.
+function renderAllDates() {
+  const rendered = renderHook(() => useAdminAttendance());
+  act(() => rendered.result.current.setPeriod(undefined));
+  return rendered;
+}
+
+it('opens on the "today" period', async () => {
+  const { result } = renderHook(() => useAdminAttendance());
+  await waitFor(() => expect(getUsers).toHaveBeenCalled());
+
+  expect(result.current.period).toBe('today');
+  expect(result.current.attendances).toEqual([]);
+});
+
 it('loads attendances and users once, even across re-renders', async () => {
-  const { result, rerender } = renderHook(() => useAdminAttendance());
+  const { result, rerender } = renderAllDates();
 
   await waitFor(() => expect(result.current.attendances).toHaveLength(2));
   rerender({});
@@ -41,7 +56,7 @@ it('loads attendances and users once, even across re-renders', async () => {
 });
 
 it('filters the list and recomputes the stats', async () => {
-  const { result } = renderHook(() => useAdminAttendance());
+  const { result } = renderAllDates();
   await waitFor(() => expect(result.current.attendances).toHaveLength(2));
 
   act(() => result.current.setFilter('placeId', 3));
@@ -52,7 +67,7 @@ it('filters the list and recomputes the stats', async () => {
 });
 
 it('exports the report with the active filters', async () => {
-  const { result } = renderHook(() => useAdminAttendance());
+  const { result } = renderAllDates();
   await waitFor(() => expect(result.current.attendances).toHaveLength(2));
 
   act(() => {
@@ -71,7 +86,7 @@ it('exports the report with the active filters', async () => {
 });
 
 it('a period sets both date filters and clearing it removes them', async () => {
-  const { result } = renderHook(() => useAdminAttendance());
+  const { result } = renderAllDates();
   await waitFor(() => expect(result.current.attendances).toHaveLength(2));
 
   act(() => result.current.setPeriod('month'));

@@ -19,8 +19,9 @@ interface AdminDashboardProps {
   onOpenEmployees: () => void;
 }
 
-// Admin panel (style A): greeting header, today KPIs, filter chips, attendance list
-// with the Excel export, and the places and areas catalog.
+// Admin panel (style A): greeting header, today KPIs, the places and areas card
+// (right below the KPIs, so adding one needs no scrolling), filter chips, and the
+// paginated attendance list (today by default) with the Excel export.
 const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onOpenEmployees }) => {
   const { addPlace, addArea } = useAdminContext();
   const { places, areas, refreshCatalog } = useAuthContext();
@@ -47,39 +48,47 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onOpenE
         />
 
         <View style={styles.content}>
+          {/* Not wrapped: the grid overlaps the header with a negative margin, and on
+              Android a wrapper would clip the touches of that overlapping part. */}
           <KpiGrid employeeCount={employees.length} today={todayStats} onOpenEmployees={onOpenEmployees} />
 
-          <FilterBar
-            places={places}
-            areas={areas}
-            employees={employees}
-            filters={filters}
-            period={period}
-            onPeriod={setPeriod}
-            onChange={setFilter}
-          />
+          <View testID="dashboard-catalog" style={styles.section}>
+            <CatalogRow
+              places={{
+                items: places,
+                noun: ['sede', 'sedes'],
+                buttonLabel: '+ Sede',
+                addLabel: 'Agregar sede',
+                placeholder: 'Nombre de la sede',
+                onAdd: (name) => addPlace({ name, latitude: '', longitude: '', radius_meters: 80 }),
+              }}
+              areas={{
+                items: areas,
+                noun: ['área', 'áreas'],
+                buttonLabel: '+ Área',
+                addLabel: 'Agregar área',
+                placeholder: 'Nombre del área',
+                onAdd: (name) => addArea({ name }),
+              }}
+              onAdded={refreshCatalog}
+            />
+          </View>
 
-          <AttendanceList attendances={attendances} onExport={exportReport} />
+          <View testID="dashboard-filters">
+            <FilterBar
+              places={places}
+              areas={areas}
+              employees={employees}
+              filters={filters}
+              period={period}
+              onPeriod={setPeriod}
+              onChange={setFilter}
+            />
+          </View>
 
-          <CatalogRow
-            places={{
-              items: places,
-              noun: ['sede', 'sedes'],
-              buttonLabel: '+ Sede',
-              addLabel: 'Agregar sede',
-              placeholder: 'Nombre de la sede',
-              onAdd: (name) => addPlace({ name, latitude: '', longitude: '', radius_meters: 80 }),
-            }}
-            areas={{
-              items: areas,
-              noun: ['área', 'áreas'],
-              buttonLabel: '+ Área',
-              addLabel: 'Agregar área',
-              placeholder: 'Nombre del área',
-              onAdd: (name) => addArea({ name }),
-            }}
-            onAdded={refreshCatalog}
-          />
+          <View testID="dashboard-attendances">
+            <AttendanceList attendances={attendances} period={period} onExport={exportReport} />
+          </View>
         </View>
       </ScrollView>
     </View>
@@ -93,6 +102,9 @@ const styles = StyleSheet.create({
   },
   scroll: {
     paddingBottom: spacing.xxl,
+  },
+  section: {
+    marginBottom: spacing.lg,
   },
   content: {
     paddingHorizontal: 20,

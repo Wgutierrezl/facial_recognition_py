@@ -33,8 +33,8 @@ type Kind = 'places' | 'areas';
 
 const noun = (kind: CatalogKind) => (kind.items.length === 1 ? kind.noun[0] : kind.noun[1]);
 
-// Compact "N sedes · M áreas" card with the buttons to add a place or an area
-// (each opens a dialog).
+// Compact "Sedes y áreas" card: "N sedes · M áreas" with the buttons to add a place
+// or an area (each opens a dialog).
 // Tapping a count lists the names of that catalog only.
 const CatalogRow: React.FC<CatalogRowProps> = ({ places, areas, onAdded }) => {
   const [adding, setAdding] = useState<Kind | null>(null);
@@ -64,6 +64,9 @@ const CatalogRow: React.FC<CatalogRowProps> = ({ places, areas, onAdded }) => {
 
   return (
     <View style={styles.card}>
+      <Text style={styles.title} accessibilityRole="header">
+        Sedes y áreas
+      </Text>
       <View style={styles.row}>
         <View style={styles.counts}>
           {(['places', 'areas'] as Kind[]).map((kind, index) => (
@@ -112,8 +115,7 @@ const CatalogRow: React.FC<CatalogRowProps> = ({ places, areas, onAdded }) => {
       )}
 
       {/* The form is a dialog pinned to the top of the screen: the keyboard rises
-          from the bottom, so it never covers the input. The row itself sits at the
-          end of a long scroll view, where an inline input ends up under the keyboard. */}
+          from the bottom, so it never covers the input, wherever the row is scrolled. */}
       <Modal visible={adding !== null} transparent animationType="fade" onRequestClose={handleCancel}>
         <View style={styles.backdrop}>
           <Pressable style={StyleSheet.absoluteFill} onPress={handleCancel} accessibilityLabel="Cerrar" />
@@ -149,6 +151,12 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 14,
     ...shadows.sm,
+  },
+  title: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.text,
+    marginBottom: 2,
   },
   row: {
     flexDirection: 'row',

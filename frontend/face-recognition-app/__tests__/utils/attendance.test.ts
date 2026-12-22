@@ -60,6 +60,16 @@ describe('filterAttendances', () => {
     expect(ids(filterAttendances(list, {}))).toEqual([3, 2, 1]);
   });
 
+  it('puts the latest entry first within the same day', () => {
+    const sameDay = [
+      { ...attendance(1, '2026-12-20', 8), entry_time: '07:30:00' },
+      { ...attendance(2, '2026-12-20', 8), entry_time: '09:15:00' },
+      attendance(3, '2026-12-01', 8),
+    ];
+
+    expect(ids(filterAttendances(sameDay, {}))).toEqual([2, 1, 3]);
+  });
+
   it('filters by place, area and employee', () => {
     expect(ids(filterAttendances(list, { placeId: 2 }))).toEqual([3, 2]);
     expect(ids(filterAttendances(list, { areaId: 1 }))).toEqual([2, 1]);

@@ -53,7 +53,7 @@ const Kpi: React.FC<KpiProps> = ({ label, value, Icon, tint, background, onPress
 
 // 2x2 KPI grid of the admin panel, pulled up over the indigo header.
 const KpiGrid: React.FC<KpiGridProps> = ({ employeeCount, today, onOpenEmployees }) => (
-  <View style={styles.grid}>
+  <View testID="dashboard-kpis" style={styles.grid}>
     <Kpi
       label="Empleados"
       value={employeeCount}

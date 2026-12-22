@@ -1,12 +1,15 @@
-import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ArrowLeft } from 'lucide-react-native';
-import { colors, spacing } from '@/constants/theme';
+import React, { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ArrowLeft, Search } from 'lucide-react-native';
+import { colors, radius, spacing } from '@/constants/theme';
 import { shadows } from '@/styles/common';
 import { UserResponse } from '@/functions/models/user';
 import Badge from '../ui/Badge';
+import Pager, { usePagedList } from '../ui/Pager';
 import UserAvatar from '../ui/UserAvatar';
 import AdminHeader, { headerButton } from './AdminHeader';
+
+const PAGE_SIZE = 10;
 
 interface EmployeesScreenProps {
   employees: UserResponse[];
@@ -32,30 +35,81 @@ const EmployeeRow: React.FC<{ employee: UserResponse }> = ({ employee }) => (
   </View>
 );
 
-// Registered employees with their stored photo, opened from the "Empleados" KPI.
-const EmployeesScreen: React.FC<EmployeesScreenProps> = ({ employees, onBack }) => (
-  <View style={styles.container}>
-    <AdminHeader
-      eyebrow={`${employees.length} registrados`}
-      title="Empleados"
-      leading={
-        <TouchableOpacity onPress={onBack} accessibilityRole="button" accessibilityLabel="Volver" style={headerButton}>
-          <ArrowLeft size={20} color={colors.white} />
-        </TouchableOpacity>
-      }
-    />
+// Lowercase without accents, so "gomez" finds "Gómez".
+const normalize = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {employees.length === 0 ? (
-        <View style={styles.empty}>
-          <Text style={styles.emptyText}>No hay empleados registrados</Text>
-        </View>
-      ) : (
-        employees.map((employee) => <EmployeeRow key={employee.user_id} employee={employee} />)
-      )}
-    </ScrollView>
-  </View>
-);
+// Registered employees with their stored photo, opened from the "Empleados" KPI:
+// a search by name or email and 10 employees per page.
+const EmployeesScreen: React.FC<EmployeesScreenProps> = ({ employees, onBack }) => {
+  const [query, setQuery] = useState('');
+
+  const matches = useMemo(() => {
+    const needle = normalize(query.trim());
+    if (!needle) return employees;
+    return employees.filter(
+      (employee) => normalize(employee.name ?? '').includes(needle) || normalize(employee.email ?? '').includes(needle)
+    );
+  }, [employees, query]);
+
+  const paged = usePagedList(matches, PAGE_SIZE);
+
+  return (
+    <View style={styles.container}>
+      <AdminHeader
+        eyebrow={`${employees.length} registrados`}
+        title="Empleados"
+        leading={
+          <TouchableOpacity onPress={onBack} accessibilityRole="button" accessibilityLabel="Volver" style={headerButton}>
+            <ArrowLeft size={20} color={colors.white} />
+          </TouchableOpacity>
+        }
+      />
+
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {employees.length === 0 ? (
+          <View style={styles.empty}>
+            <Text style={styles.emptyText}>No hay empleados registrados</Text>
+          </View>
+        ) : (
+          <>
+            <View style={styles.search}>
+              <Search size={18} color={colors.textMuted} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Buscar por nombre o correo"
+                placeholderTextColor={colors.gray400}
+                accessibilityLabel="Buscar empleados"
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="search"
+                style={styles.searchInput}
+              />
+            </View>
+
+            {matches.length === 0 ? (
+              <View style={styles.empty}>
+                <Text style={styles.emptyText}>Sin resultados</Text>
+              </View>
+            ) : (
+              paged.items.map((employee) => <EmployeeRow key={employee.user_id} employee={employee} />)
+            )}
+
+            <Pager {...paged} />
+          </>
+        )}
+      </ScrollView>
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   container: {
@@ -70,6 +124,23 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 1280,
     marginHorizontal: 'auto',
+  },
+  search: {
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  searchInput: {
+    flex: 1,
+    height: '100%',
+    fontSize: 15,
+    color: colors.text,
   },
   row: {
     backgroundColor: colors.surface,

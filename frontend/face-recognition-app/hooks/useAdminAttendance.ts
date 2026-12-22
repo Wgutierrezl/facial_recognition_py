@@ -14,14 +14,14 @@ import {
 } from '@/utils/attendance';
 
 // Attendance data of the admin panel: loads every attendance and the users once,
-// applies the panel filters and exports the filtered report.
+// applies the panel filters (today by default) and exports the filtered report.
 export function useAdminAttendance() {
   const { getAllAttendances } = useAdminContext();
   const { getUsers, users } = useAuthContext();
   const { downloadReport } = useAttendanceContext();
 
   const [allAttendances, setAllAttendances] = useState<AttendanceResponse[]>([]);
-  const [filters, setFilters] = useState<AdminAttendanceFilters>({});
+  const [filters, setFilters] = useState<AdminAttendanceFilters>(() => periodRange('today'));
 
   useEffect(() => {
     const loadData = async () => {
