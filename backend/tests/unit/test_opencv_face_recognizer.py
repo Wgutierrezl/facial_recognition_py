@@ -299,3 +299,35 @@ def test_index_face_rejects_extra_image_without_face_and_stores_nothing(model_fi
         adapter.index_face(bytes([1]), "ext", extra_images=[bytes([9])])
 
     assert store.rows == []
+
+
+def test_large_photo_is_downscaled_before_detection(model_files):
+    """YuNet misses faces that fill a full-resolution phone photo (1200x1600 finds none)."""
+    faces = {4: [face_row(10, 10, 100, 120)]}
+    embeddings = {(4, 100): [1.0, 0.0]}
+    adapter, store, detector, recognizer, _ = build(
+        model_files,
+        faces=faces,
+        embeddings=embeddings,
+        decoder=lambda image: pixels(4, height=1600, width=1200),
+    )
+
+    adapter.index_face(b"photo", external_id="ext")
+
+    assert detector.input_sizes == [(480, 640)]
+    assert recognizer.aligned == [(4, 100)]
+    assert len(store.rows) == 1
+
+
+def test_small_photo_keeps_its_size(model_files):
+    faces = {4: [face_row(1, 1, 5, 5)]}
+    adapter, _, detector, _, _ = build(
+        model_files,
+        faces=faces,
+        embeddings={(4, 5): [1.0]},
+        decoder=lambda image: pixels(4, height=480, width=640),
+    )
+
+    adapter.index_face(b"photo", external_id="ext")
+
+    assert detector.input_sizes == [(640, 480)]

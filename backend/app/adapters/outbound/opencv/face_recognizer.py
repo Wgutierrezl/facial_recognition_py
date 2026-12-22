@@ -26,6 +26,10 @@ _DETECTOR_SCORE_THRESHOLD = 0.9
 _DETECTOR_NMS_THRESHOLD = 0.3
 _DETECTOR_TOP_K = 5000
 
+# YuNet misses faces that fill a full-resolution phone photo, so larger images
+# are scaled down until their longest side fits this many pixels.
+_MAX_DETECTION_SIDE = 640
+
 _EMBEDDING_DTYPE = np.float32
 
 
@@ -65,6 +69,18 @@ def _decode_image(image: bytes) -> np.ndarray | None:
     if not image:
         return None
     return cv2.imdecode(np.frombuffer(image, dtype=np.uint8), cv2.IMREAD_COLOR)
+
+
+def _fit_for_detection(pixels: np.ndarray) -> np.ndarray:
+    """Scale the image down so its longest side is at most _MAX_DETECTION_SIDE."""
+    import cv2
+
+    height, width = pixels.shape[:2]
+    scale = _MAX_DETECTION_SIDE / max(height, width)
+    if scale >= 1:
+        return pixels
+    size = (round(width * scale), round(height * scale))
+    return cv2.resize(pixels, size, interpolation=cv2.INTER_AREA)
 
 
 def _cosine(a: np.ndarray, b: np.ndarray) -> float:
@@ -177,6 +193,7 @@ class OpenCvFaceRecognizer:
         pixels = self._decode(image)
         if pixels is None:
             return None
+        pixels = _fit_for_detection(pixels)
         height, width = pixels.shape[:2]
         with self._lock:
             self._detector.setInputSize((width, height))
