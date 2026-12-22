@@ -16,12 +16,12 @@ Checks: `npm test` (Jest, added in T10), `npm run typecheck`, `npm run lint` (0 
 
 - [x] T1 (S1, inline): remove Expo template leftovers (explore, modal, parallax, collapsible, external-link, hello-wave, haptic-tab, themed-*, icon-symbol*, use-theme-color, constants/theme, reset-project script) and unused imports in layouts.
 - [x] T2 (S1, inline): strip dead code: debug `console.*`, unused imports/exports, the unreachable facial-login branch in `app/(tabs)/index.tsx`, commented-out code, dead style keys.
-- [x] T3 (S1 S5, delegated: context backstop): shared theme tokens (colors) and common style blocks. Commit: see L12.
-- [x] T4 (S1 S5, delegated: context backstop): shared UI components and `utils/date.ts` / `utils/attendance.ts`. Commit: see L13.
+- [x] T3 (S1 S5, delegated: context backstop): shared theme tokens (colors) and common style blocks. Commit e4dd0a8.
+- [x] T4 (S1 S5, delegated: context backstop): shared UI components and `utils/date.ts` / `utils/attendance.ts`. Commit 8eceace.
 - [ ] T5 (S1, inline): unified API layer (error helper, image FormData helper, typed models).
-- [x] T6 (S1 S5, delegated: context backstop): split AdminDashboard, RegisterScreen, FacialVerification. Commit: see L14.
+- [x] T6 (S1 S5, delegated: context backstop): split AdminDashboard, RegisterScreen, FacialVerification. Commit b03f8eb.
 - [ ] T7 (S5, delegated: context backstop): expo-router routes instead of `useState` screen switching.
-- [x] T8 (S5, delegated: context backstop): remove unused npm deps (`lucide-react`, `sweetalert2`, `tailwindcss`, `buffer`); needs `npm install` to refresh the lockfile. Commit: see L11.
+- [x] T8 (S5, delegated: context backstop): remove unused npm deps (`lucide-react`, `sweetalert2`, `tailwindcss`, `buffer`); needs `npm install` to refresh the lockfile. Commit 54699b6.
 - [x] T9 (S3, inline): audit bugs, one commit each (5d18253, e090a2d, 02ce80d, f18e831, 354083c, HEAD): EmployeeDashboard interval never cleared; RegisterScreen reports success without awaiting; addPlace/addArea not awaited and lists never refresh; facial login does not save `userId`; history shows the user's home place instead of the attendance place; FacialVerification shows "registrada correctamente" before the server confirms.
 - [x] T10 (S4, inline): Jest suite (jest-expo, Testing Library) for the API layer, contexts and screens, with one regression test per T9 bug; frontend CI workflow.
 
