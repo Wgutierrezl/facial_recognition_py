@@ -12,8 +12,8 @@ Objective: restyle the mobile app with the chosen style A and analyze a face aut
 ## Tasks
 
 - [x] T1 S1,S4 - design tokens, shared UI (header, card, button, badge) - inline - tsc 0 errors, lint clean, jest 88/88
-- [ ] T2 S1,S4 - employee screens (dashboard, history, site selection) - delegated (parallel with T3)
-- [ ] T3 S1,S2,S4 - admin screen, keeping the Excel export - delegated (parallel with T2)
+- [x] T2 S1,S4 - employee screens (dashboard, history, site selection) - delegated (parallel with T3) - cdb2891
+- [x] T3 S1,S2,S4 - admin screen, keeping the Excel export - delegated (parallel with T2) - 6102d23
 - [ ] T4 S1,S4 - login and register - inline
 - [ ] T5 S3 - face auto-scan: waiting on Walter's choice of approach
 
@@ -22,3 +22,5 @@ Objective: restyle the mobile app with the chosen style A and analyze a face aut
 - L1 (2026-12-21) "arranca con el rediseño, y mas cuanto se trata de entrar con la cara , que es la camara o lo que es la preview ara capturar la foto, en vez de que sea tomar la foto, un boton de tomar foto, que sea como esos sistemas, que nos va reconociendo la cara mediante un estado de carga, que sea solo escanear la cara, y si es conocida, nos deje entrar, tal y como se hace en cualquier otro escaner facial, para que analicemos, como implementar ese tambien por fa"
 - L2 Evidence: POST /api/auth/login/face returns 401 for both "no face" and "unknown face" (search_face returns None for both). FacialVerification modal is shared by login and check-in/out.
 - L3 Route: T2 and T3 run in parallel writers (disjoint screens, several files each); T1 and T4 inline.
+- L4 Seam check after T2+T3: tsc 0 errors, lint clean, jest 18 suites 90/90, expo export android OK. Removed unused styles/{Admin,EmployeeDashboard,EmployeeHistory,SiteSelection}Styles.ts. Dropped copy: dashboard button subtexts; admin list "En progreso" (no test asserted them).
+- L5 T5: proposed option 1 (polling scan in Expo Go, 422 for no face) vs option 2 (on-device detection, needs development build). Walter asked which to pick when leaving Expo Go; answered: Expo development build, compiled locally. Awaiting his choice.
