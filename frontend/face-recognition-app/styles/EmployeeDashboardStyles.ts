@@ -1,95 +1,37 @@
 import { StyleSheet } from 'react-native';
+import { colors } from '@/constants/theme';
+import { iconCircle, panel, screen, shadows } from './common';
+
+const actionButton = {
+  borderRadius: 16,
+  ...shadows.lg,
+  paddingHorizontal: 32,
+  paddingVertical: 32,
+};
 
 export const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f0f9ff',
-  },
-  header: {
-    backgroundColor: '#ffffff',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 1,
-  },
-  headerContent: {
-    maxWidth: 1280,
-    marginHorizontal: 'auto',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  userAvatar: {
-    width: 48,
-    height: 48,
-    backgroundColor: '#2563eb',
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  userAvatarText: {
-    color: '#ffffff',
-    fontWeight: '700',
-    fontSize: 16,
-  },
-  userInfo: {
-    marginRight: 16,
-  },
-  userName: {
-    fontWeight: '600',
-    color: '#111827',
-    fontSize: 14,
-  },
-  userArea: {
-    fontSize: 12,
-    color: '#4b5563',
-  },
-  logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
+  container: screen,
   scrollContent: {
     paddingVertical: 32,
     paddingHorizontal: 16,
   },
   clockCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    paddingHorizontal: 32,
-    paddingVertical: 32,
+    ...panel,
     marginBottom: 24,
   },
   clockSection: {
     alignItems: 'center',
     marginBottom: 24,
   },
-  clockIcon: {
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    backgroundColor: '#dbeafe',
-    borderRadius: 50,
-    marginBottom: 16,
-  },
+  clockIcon: iconCircle,
   clockTime: {
     fontSize: 56,
     fontWeight: '700',
-    color: '#111827',
+    color: colors.gray900,
     marginBottom: 8,
   },
   clockDate: {
-    color: '#4b5563',
+    color: colors.gray600,
     fontSize: 14,
     textTransform: 'capitalize',
   },
@@ -106,25 +48,25 @@ export const styles = StyleSheet.create({
     borderRadius: 50,
   },
   statusBadgeInside: {
-    backgroundColor: '#dcfce7',
+    backgroundColor: colors.green100,
   },
   statusBadgeOutside: {
-    backgroundColor: '#fee2e2',
+    backgroundColor: colors.red100,
   },
   statusTextInside: {
     fontWeight: '500',
-    color: '#15803d',
+    color: colors.green700,
     fontSize: 13,
   },
   statusTextOutside: {
     fontWeight: '500',
-    color: '#991b1b',
+    color: colors.red800,
     fontSize: 13,
   },
   infoCard: {
     paddingHorizontal: 16,
     paddingVertical: 16,
-    backgroundColor: '#f9fafb',
+    backgroundColor: colors.gray50,
     borderRadius: 12,
   },
   infoRow: {
@@ -135,12 +77,12 @@ export const styles = StyleSheet.create({
   },
   infoLabel: {
     fontSize: 12,
-    color: '#4b5563',
+    color: colors.gray600,
     marginBottom: 4,
   },
   infoValue: {
     fontWeight: '500',
-    color: '#111827',
+    color: colors.gray900,
     fontSize: 13,
   },
   actionButtons: {
@@ -148,38 +90,17 @@ export const styles = StyleSheet.create({
     marginBottom: 24,
   },
   actionButtonEntry: {
-    backgroundColor: '#16a34a',
-    borderRadius: 16,
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    paddingHorizontal: 32,
-    paddingVertical: 32,
+    ...actionButton,
+    backgroundColor: colors.green600,
   },
   actionButtonExit: {
-    backgroundColor: '#dc2626',
-    borderRadius: 16,
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    paddingHorizontal: 32,
-    paddingVertical: 32,
+    ...actionButton,
+    backgroundColor: colors.red600,
   },
   actionButtonHistory: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    paddingHorizontal: 32,
-    paddingVertical: 32,
-    borderColor: '#e5e7eb',
+    ...actionButton,
+    backgroundColor: colors.white,
+    borderColor: colors.gray200,
     borderWidth: 2,
   },
   actionButtonContent: {
@@ -188,11 +109,14 @@ export const styles = StyleSheet.create({
   actionButtonIcon: {
     width: 64,
     height: 64,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: colors.whiteTranslucent,
     borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
+  },
+  actionButtonIconLight: {
+    backgroundColor: colors.blue100,
   },
   actionButtonText: {
     fontSize: 20,
@@ -203,17 +127,17 @@ export const styles = StyleSheet.create({
     fontSize: 13,
   },
   actionButtonTextWhite: {
-    color: '#ffffff',
+    color: colors.white,
   },
   actionButtonTextGray: {
-    color: '#4b5563',
+    color: colors.gray600,
   },
   actionButtonSubtextLight: {
-    color: 'rgba(255, 255, 255, 0.8)',
+    color: colors.whiteMuted,
   },
   warningCard: {
-    backgroundColor: '#fef3c7',
-    borderColor: '#fcd34d',
+    backgroundColor: colors.amber100,
+    borderColor: colors.amber300,
     borderWidth: 2,
     borderRadius: 12,
     paddingHorizontal: 16,
@@ -224,15 +148,18 @@ export const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 12,
   },
+  warningBody: {
+    flex: 1,
+  },
   warningTitle: {
     fontWeight: '600',
-    color: '#b45309',
+    color: colors.amber700,
     marginBottom: 4,
     fontSize: 13,
   },
   warningText: {
     fontSize: 12,
-    color: '#92400e',
+    color: colors.amber800,
     flex: 1,
   },
 });

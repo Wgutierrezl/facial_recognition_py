@@ -1,53 +1,63 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
- */
+// Design tokens shared by every screen. Values follow the Tailwind palette the
+// screens were designed with, so a token name says which shade it is.
+export const colors = {
+  white: '#ffffff',
+  black: '#000',
 
-import { Platform } from 'react-native';
+  gray50: '#f9fafb',
+  gray100: '#f3f4f6',
+  gray200: '#e5e7eb',
+  gray300: '#d1d5db',
+  gray400: '#9ca3af',
+  gray500: '#6b7280',
+  gray600: '#4b5563',
+  gray700: '#374151',
+  gray900: '#111827',
+  neutral400: '#a3a3a3',
 
-const tintColorLight = '#0a7ea4';
-const tintColorDark = '#fff';
+  sky50: '#f0f9ff',
+  blue50: '#f0f7ff',
+  blue100: '#dbeafe',
+  blue300: '#93c5fd',
+  blue400: '#60a5fa',
+  blue600: '#2563eb',
 
-export const Colors = {
-  light: {
-    text: '#11181C',
-    background: '#fff',
-    tint: tintColorLight,
-    icon: '#687076',
-    tabIconDefault: '#687076',
-    tabIconSelected: tintColorLight,
-  },
-  dark: {
-    text: '#ECEDEE',
-    background: '#151718',
-    tint: tintColorDark,
-    icon: '#9BA1A6',
-    tabIconDefault: '#9BA1A6',
-    tabIconSelected: tintColorDark,
-  },
-};
+  green100: '#dcfce7',
+  green400: '#4ade80',
+  green600: '#16a34a',
+  green700: '#15803d',
+  green800: '#166534',
+  emerald500: '#10b981',
 
-export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
-  },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-  web: {
-    sans: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-    serif: "Georgia, 'Times New Roman', serif",
-    rounded: "'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif",
-    mono: "SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
-  },
-});
+  red100: '#fee2e2',
+  red300: '#fca5a5',
+  red400: '#f87171',
+  red500: '#ef4444',
+  red600: '#dc2626',
+  red700: '#b91c1c',
+  red800: '#991b1b',
+
+  amber100: '#fef3c7',
+  amber300: '#fcd34d',
+  amber700: '#b45309',
+  amber800: '#92400e',
+  yellow600: '#ca8a04',
+
+  purple100: '#f3e8ff',
+  purple600: '#9333ea',
+
+  orange200: '#fed7aa',
+  orange600: '#ea580c',
+
+  // Translucent layers used by the camera modal and the dashboard buttons.
+  overlay: 'rgba(0, 0, 0, 0.95)',
+  overlayLight: 'rgba(0, 0, 0, 0.3)',
+  darkCard: 'rgba(17, 24, 39, 0.8)',
+  darkButton: 'rgba(55, 65, 81, 0.6)',
+  darkButtonBorder: 'rgba(156, 163, 175, 0.3)',
+  blueBorder: 'rgba(96, 165, 250, 0.3)',
+  greenBorder: 'rgba(74, 222, 128, 0.3)',
+  redBorder: 'rgba(248, 113, 113, 0.3)',
+  whiteTranslucent: 'rgba(255, 255, 255, 0.2)',
+  whiteMuted: 'rgba(255, 255, 255, 0.8)',
+} as const;

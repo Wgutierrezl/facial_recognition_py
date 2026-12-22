@@ -1,5 +1,6 @@
 import axios from 'axios';
 import StorageService from './storage';
+import { ImageFile } from './models/user';
 
 const api=axios.create({
     /* baseURL:'https://d12eeav48qadl8.cloudfront.net/api', */
@@ -7,26 +8,14 @@ const api=axios.create({
     /* timeout: 10000 */
 });
 
-api.interceptors.request.use(
-  async (config) => {
-    // ⛔ skipAuth → no token
-    if ((config.headers as any)?.skipAuth) {
-      delete config.headers?.Authorization;
-      return config;
-    }
-
-    // 🔑 leer token desde SecureStore
-    const token = await StorageService.getToken();
-
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
-
+// Attaches the session token, when there is one, to every request.
+api.interceptors.request.use(async (config) => {
+  const token = await StorageService.getToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
 
 export default api;
 
@@ -42,3 +31,24 @@ export function getErrorMessage(error: any, fallback: string): string {
   }
   return error?.message || fallback;
 }
+
+const NO_RESPONSE_MESSAGE = 'No se pudo conectar con el servidor. Verifica tu conexión.';
+
+// Turns an axios failure into an Error whose message the screens can show.
+export function toApiError(error: any, fallback: string): Error {
+  if (!error?.response && error?.request) {
+    return new Error(NO_RESPONSE_MESSAGE);
+  }
+  return new Error(getErrorMessage(error, fallback));
+}
+
+// The multipart part React Native expects for a local image file.
+export function imagePart(file: ImageFile, fallbackName = 'face.jpg'): Blob {
+  return {
+    uri: file.uri,
+    type: file.type || 'image/jpeg',
+    name: file.name || fallbackName,
+  } as unknown as Blob;
+}
+
+export const MULTIPART = { headers: { 'Content-Type': 'multipart/form-data' } };

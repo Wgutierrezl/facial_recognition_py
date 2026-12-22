@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useState, useEffect } from "react";
+import { createContext, ReactNode, useCallback, useContext, useState, useEffect } from "react";
 import StorageService from "@/functions/storage";
 import { Alert } from "react-native";
 
@@ -16,12 +16,12 @@ import {
   RegisterUser,
   LoginManually,
   GetUserByFaceId,
-  GetProfile
+  GetProfile,
+  GetAllUsers
 } from "@/functions/users_functions";
 
 import { GetAllAreas } from "@/functions/area_functions";
 import { GetAllPlaces } from "@/functions/place_functions";
-import { GetAllUsers } from "@/functions/users_functions";
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -32,12 +32,13 @@ interface AuthContextType {
   places: PlaceResponse[];
   areas: AreaResponse[];
   users: UserResponse[];
-  loading: boolean; // ✅ Agregado
+  loading: boolean;
 
   registerUser: (userData: UserCreate) => Promise<UserResponse | null>;
   loginUser: (data: LoginDTO) => Promise<UserResponse | null>;
   loginWithFacial: (data: LogUser) => Promise<UserResponse | null>;
   getUsers: () => Promise<UserResponse[] | null>;
+  refreshCatalog: () => Promise<void>;
   logout: () => void;
 }
 
@@ -48,80 +49,58 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [places, setPlaces] = useState<PlaceResponse[]>([]);
   const [areas, setAreas] = useState<AreaResponse[]>([]);
   const [users, setUsers] = useState<UserResponse[]>([]);
-  const [loading, setLoading] = useState(true); // ✅ Agregado
+  const [loading, setLoading] = useState(true);
 
-  // 🔹 Cargar sedes y áreas para el registro
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        setLoading(true); // ✅ Iniciar loading
-        
-        const [placesRes, areasRes] = await Promise.all([
-          GetAllPlaces(),
-          GetAllAreas()
-        ]);
-
-        console.log('Places loaded:', placesRes); // ✅ Debug
-        console.log('Areas loaded:', areasRes); // ✅ Debug
-
-        setPlaces(placesRes ?? []);
-        setAreas(areasRes ?? []);
-
-      } catch (error: any) {
-        Alert.alert("Error", `Ha ocurrido un error inesperado: ${error.message}`);
-      } finally {
-        setLoading(false); // ✅ Finalizar loading
-      }
-    };
-
-    loadData();
+  // Places and areas feed the registration form and the admin filters.
+  const refreshCatalog = useCallback(async () => {
+    try {
+      setLoading(true);
+      const [placesRes, areasRes] = await Promise.all([GetAllPlaces(), GetAllAreas()]);
+      setPlaces(placesRes ?? []);
+      setAreas(areasRes ?? []);
+    } catch (error: any) {
+      Alert.alert("Error", `Ha ocurrido un error inesperado: ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    refreshCatalog();
+  }, [refreshCatalog]);
 
   const registerUser = async (
     userData: UserCreate
   ): Promise<UserResponse | null> => {
     try {
-      const response = await RegisterUser(userData);
-      return response ?? null;
+      return await RegisterUser(userData);
     } catch (error: any) {
       Alert.alert("Error", `Ha ocurrido un error inesperado: ${error.message}`);
       return null;
     }
   };
 
-  const getUsers = async (): Promise<UserResponse[] | null> => {
+  // Stable so screens can load users from an effect without reloading on every render.
+  const getUsers = useCallback(async (): Promise<UserResponse[] | null> => {
     try {
       const response = await GetAllUsers();
       const data = response ?? [];
-      console.log(`usuarios encontrados : ${data}`)
       setUsers(data);
       return data;
-    } catch (error: any) {
+    } catch {
       Alert.alert('Aún no hay usuarios registrados en la aplicación');
       setUsers([]);
       return null;
     }
-  };
+  }, []);
 
   const loginUser = async (
     data: LoginDTO
   ): Promise<UserResponse | null> => {
     try {
-      const session: SessionDTO | void = await LoginManually(data);
-
+      const session = await LoginManually(data);
       if (!session) return null;
-
-      await StorageService.saveToken(session.token);
-      await StorageService.saveRole(session.role);
-      await StorageService.saveUserId(session.user_id);
-
-      const profile = await GetProfile();
-      if (profile) {
-        setCurrentUser(profile);
-        return profile;
-      }
-
-      return null;
+      return await startSession(session);
     } catch (error: any) {
       Alert.alert("Error", `Ha ocurrido un error inesperado: ${error.message}`);
       return null;
@@ -132,30 +111,31 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     data: LogUser
   ): Promise<UserResponse | null> => {
     try {
-      const response = await GetUserByFaceId(data);
-
-      if (!response) return null;
-
-      await StorageService.saveToken(response.token);
-      await StorageService.saveRole(response.role);
-
-      const profile = await GetProfile();
-      if (profile) {
-        setCurrentUser(profile);
-        return profile;
-      }
-
-      return null;
+      const session = await GetUserByFaceId(data);
+      if (!session) return null;
+      return await startSession(session);
     } catch (error: any) {
       Alert.alert("Error", `Ha ocurrido un error inesperado: ${error.message}`);
       return null;
     }
   };
 
+  // Stores the session and loads the signed-in user's profile.
+  const startSession = async (session: SessionDTO): Promise<UserResponse | null> => {
+    await StorageService.saveToken(session.token);
+    await StorageService.saveRole(session.role);
+    await StorageService.saveUserId(session.user_id);
+    const profile = await GetProfile();
+    if (profile) {
+      setCurrentUser(profile);
+      return profile;
+    }
+    return null;
+  };
+
   const logout = async () => {
     setCurrentUser(null);
-    await StorageService.ClearSession()
-
+    await StorageService.ClearSession();
   };
 
   return (
@@ -165,11 +145,12 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         places,
         areas,
         users,
-        loading, // ✅ Agregado
+        loading,
         registerUser,
         loginUser,
         loginWithFacial,
         getUsers,
+        refreshCatalog,
         logout
       }}
     >

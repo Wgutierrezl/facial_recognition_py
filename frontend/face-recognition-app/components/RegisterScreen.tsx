@@ -1,10 +1,16 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
 import { useAuthContext } from './context/AuthContext';
-import { Camera, UserPlus, ArrowLeft, Check } from 'lucide-react-native';
+import { UserPlus } from 'lucide-react-native';
 import { styles } from '@/styles/RegisterScreenStyles';
+import { colors } from '@/constants/theme';
+import BackButton from './ui/BackButton';
+import Dropdown from './ui/Dropdown';
+import ErrorBox from './ui/ErrorBox';
+import FacialCaptureField from './register/FacialCaptureField';
+import { useRegisterForm } from '@/hooks/useRegisterForm';
 import FacialVerification from './FacialVerification';
-import { UserCreate } from '@/functions/models/user';
+import { LogUser } from '@/functions/models/user';
 
 interface RegisterScreenProps {
   onBack: () => void;
@@ -12,70 +18,14 @@ interface RegisterScreenProps {
 }
 
 const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSuccess }) => {
-  const { registerUser, areas, places, loading: contextLoading } = useAuthContext(); // ✅ Obtener loading
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    password: '',
-    area: null as number | null,
-    sede: null as number | null,
-  });
-  const [facialCaptured, setFacialCaptured] = useState(false);
-  const [facialFile, setFacialFile] = useState<any>(null);
+  const { areas, places, loading: contextLoading } = useAuthContext();
+  const { formData, setField, faceCaptured, setFace, submitting, error, submit } = useRegisterForm(onRegisterSuccess);
   const [showFacialVerification, setShowFacialVerification] = useState(false);
-  const [error, setError] = useState('');
-  const [showAreaPicker, setShowAreaPicker] = useState(false);
-  const [showSedePicker, setShowSedePicker] = useState(false);
 
-  const handleChange = (name: keyof typeof formData, value: string | number | null) => {
-    setFormData({ ...formData, [name]: value });
-  };
-
-  const handleCaptureFacial = () => {
-    setShowFacialVerification(true);
-  };
-
-  const handleFacialVerificationSuccess = (facialFileData: any) => {
-    const image=facialFileData.image || facialFileData
-    setFacialFile(image);
-    setFacialCaptured(true);
-    setShowFacialVerification(false);
-    setError('');
-  };
-
-  const handleFacialVerificationCancel = () => {
+  const handleFacialVerificationSuccess = (data: LogUser) => {
+    setFace(data.image);
     setShowFacialVerification(false);
   };
-
-  const handleSubmit = () => {
-    if (!formData.name || !formData.email || !formData.password || !formData.area || !formData.sede) {
-      setError('Todos los campos son obligatorios');
-      return;
-    }
-
-    if (!facialCaptured) {
-      setError('Debes capturar tu imagen facial');
-      return;
-    }
-
-    const data: UserCreate = {
-      name: formData.name,
-      email: formData.email,
-      password: formData.password,
-      area_id: formData.area,
-      place_id: formData.sede,
-      file: facialFile
-    }
-
-    registerUser(data);
-    onRegisterSuccess();
-  };
-
-  // ✅ Buscar el nombre del área seleccionada
-  const selectedAreaName = areas.find(a => a.id === formData.area)?.name || "Selecciona un área";
-  
-  // ✅ Buscar el nombre de la sede seleccionada
-  const selectedSedeName = places.find(p => p.id === formData.sede)?.name || "Selecciona una sede";
 
   return (
     <View style={styles.container}>
@@ -84,7 +34,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
         <FacialVerification
           actionType="entrada"
           onSuccess={handleFacialVerificationSuccess}
-          onCancel={handleFacialVerificationCancel}
+          onCancel={() => setShowFacialVerification(false)}
         />
       )}
 
@@ -93,22 +43,12 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.card}>
-          {error ? (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          ) : null}
-          <TouchableOpacity
-            onPress={onBack}
-            style={styles.backButton}
-          >
-            <ArrowLeft size={20} color="#4B5563" />
-            <Text style={styles.backButtonText}>Volver al login</Text>
-          </TouchableOpacity>
+          <ErrorBox message={error} />
+          <BackButton label="Volver al login" onPress={onBack} style={styles.backButton} />
 
           <View style={styles.headerSection}>
             <View style={styles.headerIcon}>
-              <UserPlus size={32} color="#2563EB" />
+              <UserPlus size={32} color={colors.blue600} />
             </View>
             <Text style={styles.headerTitle}>Registro de Empleado</Text>
             <Text style={styles.headerSubtitle}>
@@ -116,11 +56,11 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
             </Text>
           </View>
 
-          {/* ✅ Mostrar loading mientras se cargan los datos */}
+          {/* Mostrar loading mientras se cargan los datos */}
           {contextLoading ? (
-            <View style={{ padding: 40, alignItems: 'center' }}>
-              <ActivityIndicator size="large" color="#2563EB" />
-              <Text style={{ marginTop: 16, color: '#6B7280', fontSize: 14 }}>
+            <View style={styles.loadingBox}>
+              <ActivityIndicator size="large" color={colors.blue600} />
+              <Text style={styles.loadingText}>
                 Cargando datos...
               </Text>
             </View>
@@ -133,10 +73,10 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
                 </Text>
                 <TextInput
                   value={formData.name}
-                  onChangeText={(value) => handleChange('name', value)}
+                  onChangeText={(value) => setField('name', value)}
                   style={styles.input}
                   placeholder="Juan Pérez"
-                  placeholderTextColor="#9CA3AF"
+                  placeholderTextColor={colors.gray400}
                 />
               </View>
 
@@ -145,10 +85,10 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
                 <Text style={styles.label}>Email *</Text>
                 <TextInput
                   value={formData.email}
-                  onChangeText={(value) => handleChange('email', value)}
+                  onChangeText={(value) => setField('email', value)}
                   style={styles.input}
                   placeholder="tu@email.com"
-                  placeholderTextColor="#9CA3AF"
+                  placeholderTextColor={colors.gray400}
                   keyboardType="email-address"
                   autoCapitalize="none"
                 />
@@ -161,10 +101,10 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
                 </Text>
                 <TextInput
                   value={formData.password}
-                  onChangeText={(value) => handleChange('password', value)}
+                  onChangeText={(value) => setField('password', value)}
                   style={styles.input}
                   placeholder="••••••"
-                  placeholderTextColor="#9CA3AF"
+                  placeholderTextColor={colors.gray400}
                   secureTextEntry
                 />
               </View>
@@ -172,121 +112,41 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
               {/* Área */}
               <View style={styles.formGroup}>
                 <Text style={styles.label}>Área *</Text>
-                <TouchableOpacity
-                  onPress={() => setShowAreaPicker(!showAreaPicker)}
-                  style={styles.pickerButton}
-                >
-                  <Text style={[
-                    styles.pickerButtonText,
-                    !formData.area && styles.pickerButtonPlaceholder
-                  ]}>
-                    {selectedAreaName}
-                  </Text>
-                </TouchableOpacity>
-                {showAreaPicker && (
-                  <View style={styles.dropdownContainer}>
-                    {areas.length > 0 ? (
-                      areas.map((area) => (
-                        <TouchableOpacity
-                          key={area.id}
-                          onPress={() => {
-                            handleChange('area', area.id);
-                            setShowAreaPicker(false);
-                          }}
-                          style={styles.dropdownItem}
-                        >
-                          <Text style={styles.dropdownItemText}>{area.name}</Text>
-                        </TouchableOpacity>
-                      ))
-                    ) : (
-                      <View style={styles.dropdownItem}>
-                        <Text style={[styles.dropdownItemText, { color: '#9CA3AF' }]}>
-                          No hay áreas disponibles
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                )}
+                <Dropdown
+                  options={areas.map((area) => ({ value: area.id, label: area.name }))}
+                  value={formData.area}
+                  placeholder="Selecciona un área"
+                  emptyLabel="No hay áreas disponibles"
+                  onSelect={(value) => setField('area', value ?? null)}
+                />
               </View>
 
               {/* Sede */}
               <View style={styles.formGroup}>
                 <Text style={styles.label}>Sede *</Text>
-                <TouchableOpacity
-                  onPress={() => setShowSedePicker(!showSedePicker)}
-                  style={styles.pickerButton}
-                >
-                  <Text style={[
-                    styles.pickerButtonText,
-                    !formData.sede && styles.pickerButtonPlaceholder
-                  ]}>
-                    {selectedSedeName}
-                  </Text>
-                </TouchableOpacity>
-                {showSedePicker && (
-                  <View style={styles.dropdownContainer}>
-                    {places.length > 0 ? (
-                      places.map((place) => (
-                        <TouchableOpacity
-                          key={place.id}
-                          onPress={() => {
-                            handleChange('sede', place.id);
-                            setShowSedePicker(false);
-                          }}
-                          style={styles.dropdownItem}
-                        >
-                          <Text style={styles.dropdownItemText}>{place.name}</Text>
-                        </TouchableOpacity>
-                      ))
-                    ) : (
-                      <View style={styles.dropdownItem}>
-                        <Text style={[styles.dropdownItemText, { color: '#9CA3AF' }]}>
-                          No hay sedes disponibles
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                )}
+                <Dropdown
+                  options={places.map((place) => ({ value: place.id, label: place.name }))}
+                  value={formData.place}
+                  placeholder="Selecciona una sede"
+                  emptyLabel="No hay sedes disponibles"
+                  onSelect={(value) => setField('place', value ?? null)}
+                />
               </View>
 
               {/* Captura Facial */}
-              <View style={[styles.formGroup, styles.facialContainer]}>
-                <View style={styles.facialIconBox}>
-                  <Camera size={48} color="#9CA3AF" />
-                </View>
-                <Text style={styles.facialTitle}>
-                  Captura Facial Obligatoria *
-                </Text>
-                <Text style={styles.facialSubtitle}>
-                  Esta imagen se usará para autenticación y asistencia
-                </Text>
-                {!facialCaptured ? (
-                  <TouchableOpacity
-                    onPress={handleCaptureFacial}
-                    style={styles.captureButton}
-                  >
-                    <Text style={styles.captureButtonText}>Capturar Rostro</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <View style={styles.capturedContainer}>
-                    <View style={styles.capturedIconBox}>
-                      <Check size={32} color="#16A34A" />
-                    </View>
-                    <Text style={styles.capturedText}>
-                      Rostro Capturado
-                    </Text>
-                  </View>
-                )}
-              </View>
+              <FacialCaptureField captured={faceCaptured} onCapture={() => setShowFacialVerification(true)} />
 
               {/* Botón Submit */}
               <TouchableOpacity
-                onPress={handleSubmit}
-                style={styles.submitButton}
+                onPress={submit}
+                disabled={submitting}
+                style={[styles.submitButton, submitting && styles.submitButtonDisabled]}
               >
-                <Text style={styles.submitButtonText}>
-                  Registrarse
-                </Text>
+                {submitting ? (
+                  <ActivityIndicator color={colors.white} />
+                ) : (
+                  <Text style={styles.submitButtonText}>Registrarse</Text>
+                )}
               </TouchableOpacity>
             </View>
           )}

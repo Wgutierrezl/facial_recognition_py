@@ -17,41 +17,49 @@ Construida con React Native vía Expo SDK 54 y expo-router para el enrutamiento 
 | expo-secure-store | — | Almacenamiento seguro del JWT, rol y userId |
 | axios | — | Cliente HTTP con interceptor de JWT (Bearer automático) |
 | TypeScript | — | Lenguaje principal |
-| @react-navigation/bottom-tabs | — | Navegación por tabs |
 | lucide-react-native | — | Iconografía |
-
-> `tailwind.config.js` está presente en el proyecto pero NativeWind no está instalado ni configurado — es configuración muerta de un intento anterior.
 
 ---
 
 ## Mapa de pantallas
 
-La app usa un único stack de navegación dentro de `app/(tabs)/index.tsx`. Las "pantallas" son componentes de React montados condicionalmente según el estado de autenticación y el rol del usuario.
+La navegación usa rutas de archivo de expo-router (`app/`). Cada ruta es un contenedor delgado: lee la sesión de `AuthContext`, monta el componente de pantalla de `components/` y navega con `router.push` / `router.replace` / `router.dismissTo`. El botón "atrás" de Android recorre el stack de forma nativa.
+
+| Ruta | Pantalla | Acceso |
+|---|---|---|
+| `/` | LoginScreen | Pública (pantalla inicial) |
+| `/register` | RegisterScreen | Pública, desde el login |
+| `/employee` | EmployeeDashboard | Sesión con rol `employee` |
+| `/employee/history` | EmployeeHistory | Sesión con rol `employee` |
+| `/employee/site` | SiteSelection | Sesión con rol `employee` |
+| `/employee/verify?action=entrada\|salida&placeId=<id>` | FacialVerification | Sesión con rol `employee` |
+| `/admin` | AdminDashboard | Sesión con cualquier otro rol |
 
 ```
-LoginScreen           ← pantalla inicial (siempre)
-    │
-    ├── [login facial]   → FacialVerification (modo: login)
-    │       └── éxito → según rol:
-    │               ├── employee → EmployeeDashboard
-    │               └── admin   → AdminDashboard
-    │
-    └── [login manual]   → credenciales email+password
-            └── éxito → según rol (igual que arriba)
+/ (LoginScreen)
+    ├── [login manual o facial] → éxito → replace según rol:
+    │       ├── employee → /employee
+    │       └── admin    → /admin
+    └── [Regístrate aquí] → /register → éxito o "Volver al login" → /
 
-EmployeeDashboard
-    ├── [marcar entrada] → SiteSelection → FacialVerification (modo: asistencia)
-    ├── [marcar salida]  → FacialVerification (modo: asistencia)
-    └── [ver historial]  → EmployeeHistory
+/employee (EmployeeDashboard)
+    ├── [marcar entrada] → /employee/site → /employee/verify?action=entrada&placeId=<id>
+    │                          └── rostro confirmado → markEntry → /employee
+    ├── [marcar salida]  → /employee/verify?action=salida
+    │                          └── rostro confirmado → markExit → /employee
+    ├── [ver historial]  → /employee/history → /employee
+    └── [cerrar sesión]  → replace a /
 
-AdminDashboard
-    └── Vista de asistencia global + gestión
-
-RegisterScreen
-    └── Alta de nuevo empleado con foto facial (solo admin)
-
-FacialVerification    ← modal de captura: abre cámara, toma foto, llama a la API
+/admin (AdminDashboard)
+    └── Vista de asistencia global + gestión; [cerrar sesión] → replace a /
 ```
+
+Reglas de acceso (`components/navigation/ProtectedStack.tsx`):
+
+- Sin sesión (`currentUser` nulo), `/employee/*` y `/admin` redirigen a `/`.
+- Con sesión, cada usuario solo ve su panel: el rol `employee` va a `/employee` y cualquier otro rol a `/admin` (`utils/routes.ts`).
+- El login hace `replace` al panel, así "atrás" no vuelve al login; el logout hace `replace` a `/`.
+- Cancelar la selección de sede o la verificación facial vuelve a `/employee`. Si falta `placeId` al marcar entrada se muestra "No se seleccionó una sede".
 
 ---
 
@@ -59,12 +67,19 @@ FacialVerification    ← modal de captura: abre cámara, toma foto, llama a la 
 
 ```
 frontend/face-recognition-app/
-├── app/
-│   ├── _layout.tsx              ← Root layout (expo-router)
-│   ├── modal.tsx
-│   └── (tabs)/
-│       ├── _layout.tsx          ← Stack sin header
-│       └── index.tsx            ← Entry point: renderiza pantalla según estado auth
+├── app/                         ← Rutas de expo-router
+│   ├── _layout.tsx              ← Root layout: AuthProvider, AdminProvider, AttendanceProvider y Stack
+│   ├── index.tsx                ← / (login)
+│   ├── register.tsx             ← /register
+│   ├── employee/
+│   │   ├── _layout.tsx          ← Stack protegido (rol employee)
+│   │   ├── index.tsx            ← /employee (panel)
+│   │   ├── history.tsx          ← /employee/history
+│   │   ├── site.tsx             ← /employee/site
+│   │   └── verify.tsx           ← /employee/verify (entrada o salida)
+│   └── admin/
+│       ├── _layout.tsx          ← Stack protegido (rol admin)
+│       └── index.tsx            ← /admin (panel)
 ├── components/
 │   ├── LoginScreen.tsx
 │   ├── RegisterScreen.tsx
@@ -73,6 +88,11 @@ frontend/face-recognition-app/
 │   ├── EmployeeDashboard.tsx
 │   ├── EmployeeHistory.tsx
 │   ├── SiteSelection.tsx
+│   ├── navigation/              ← ProtectedStack: redirecciones por sesión y rol
+│   ├── ui/                      ← Piezas compartidas: AppHeader, BackButton, Dropdown, ErrorBox, HoursBadge, StatCard
+│   ├── admin/                   ← Partes del panel de admin: StatsGrid, CatalogCard, FiltersCard, AttendanceList
+│   ├── register/                ← FacialCaptureField del formulario de registro
+│   ├── facial/                  ← Paneles de resultado de la captura facial
 │   └── context/
 │       ├── AuthContext.tsx       ← Estado global de usuario autenticado
 │       ├── AttendanceContext.tsx ← Estado de asistencia activa
@@ -83,12 +103,22 @@ frontend/face-recognition-app/
 │   ├── attendance_functions.ts
 │   ├── area_functions.ts
 │   ├── place_functions.ts
-│   ├── role_functions.ts
 │   ├── storage.ts               ← Wrapper de expo-secure-store
 │   └── models/                  ← Interfaces TypeScript (user, attendance, area, place, role)
+├── constants/
+│   └── theme.ts                 ← Tokens de color compartidos
 ├── styles/                      ← StyleSheet por pantalla
-├── constants/theme.ts
+│   └── common.ts                ← Bloques compartidos (sombras, tarjetas, header, errores)
+├── utils/
+│   ├── date.ts                  ← formatDate, weekStart
+│   ├── attendance.ts            ← Filtros, suma de horas y estadísticas de asistencia
+│   └── routes.ts                ← Panel de inicio según el rol
+├── __tests__/                   ← Jest: app (rutas), functions, context, components, hooks, utils
 └── hooks/
+    ├── use-color-scheme.ts      ← Tema claro/oscuro del stack (root layout)
+    ├── useAdminAttendance.ts    ← Carga, filtros, estadísticas y exportación del panel de admin
+    ├── useRegisterForm.ts       ← Estado, validación y envío del registro
+    └── useFaceCapture.ts        ← Estado de la cámara y captura manual
 ```
 
 ---
@@ -127,6 +157,26 @@ npx expo start
 ```
 
 Escanear el QR con la app **Expo Go** (iOS / Android).
+
+## Tests y verificación
+
+```bash
+npm test            # Jest (jest-expo + Testing Library)
+npm run typecheck   # tsc --noEmit
+npm run lint        # expo lint
+```
+
+Los tests viven en `__tests__/`:
+
+| Carpeta | Qué cubren |
+|---|---|
+| `functions/` | Capa API con axios simulado: parámetros, multipart, mensajes de error y qué respuestas se tragan (401/404) |
+| `context/` | Login (contraseña y rostro), catálogo, estado de asistencia del día, marcar entrada/salida, funciones estables |
+| `components/` | Pantallas con contextos simulados: registro, panel de empleado, historial, panel de admin, captura facial |
+| `utils/` | Fechas, filtros de asistencia y cálculo de horas |
+| `hooks/` | Panel de admin: carga única, filtros, estadísticas y exportación |
+
+La cámara no corre en Jest: `FacialVerification.test.tsx` simula `expo-camera`. El CI (`.github/workflows/frontend-ci.yml`) corre las tres verificaciones en cada PR que toque la app.
 
 ---
 

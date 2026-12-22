@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView } from 'react-native';
 import { useAuthContext } from './context/AuthContext';
-import { LogIn, Scan, UserPlus } from 'lucide-react-native';
+import { LogIn, Scan } from 'lucide-react-native';
 import { styles } from '@/styles/LoginScreenStyles';
+import { colors } from '@/constants/theme';
+import ErrorBox from './ui/ErrorBox';
 import FacialVerification from './FacialVerification';
 import { LoginDTO, LogUser, UserResponse } from '@/functions/models/user';
 
@@ -69,7 +71,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister
         {/* Header */}
         <View style={styles.headerSection}>
           <View style={styles.iconContainer}>
-            <LogIn size={40} color="#2563EB" />
+            <LogIn size={40} color={colors.blue600} />
           </View>
           <Text style={styles.headerTitle}>Control de Asistencia</Text>
           <Text style={styles.headerSubtitle}>Ingresa para registrar tu asistencia</Text>
@@ -77,11 +79,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister
 
         {/* Login Card */}
         <View style={styles.loginCard}>
-          {error ? (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          ) : null}
+          <ErrorBox message={error} />
 
           {!showFacialVerification && (
             <>
@@ -94,7 +92,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister
                     onChangeText={setEmail}
                     style={styles.input}
                     placeholder="tu@email.com"
-                    placeholderTextColor="#9CA3AF"
+                    placeholderTextColor={colors.gray400}
                     keyboardType="email-address"
                     autoCapitalize="none"
                   />
@@ -107,7 +105,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister
                     onChangeText={setPassword}
                     style={styles.input}
                     placeholder="••••••"
-                    placeholderTextColor="#9CA3AF"
+                    placeholderTextColor={colors.gray400}
                     secureTextEntry
                   />
                 </View>
@@ -131,7 +129,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister
                 onPress={handleFacialLogin}
                 style={styles.facialButton}
               >
-                <Scan size={20} color="#2563EB" />
+                <Scan size={20} color={colors.blue600} />
                 <Text style={styles.facialButtonText}>Reconocimiento Facial</Text>
               </TouchableOpacity>
 
@@ -150,17 +148,6 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister
             </>
           )}
         </View>
-
-        {/* Registro rápido */}
-        {/* <View style={styles.registrationPrompt}>
-          <TouchableOpacity
-            onPress={onNavigateToRegister}
-            style={styles.quickRegisterButton}
-          >
-            <UserPlus size={20} color="#FFFFFF" />
-            <Text style={styles.quickRegisterText}>Registrar Nuevo Empleado</Text>
-          </TouchableOpacity>
-        </View> */}
       </ScrollView>
     </View>
   );

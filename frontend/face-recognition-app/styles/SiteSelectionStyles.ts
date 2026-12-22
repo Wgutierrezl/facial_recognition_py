@@ -1,46 +1,34 @@
 import { StyleSheet } from 'react-native';
+import { colors } from '@/constants/theme';
+import { iconCircle, panel } from './common';
 
 export const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f0f9ff',
+    backgroundColor: colors.sky50,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
   card: {
+    ...panel,
     maxWidth: 400,
     width: '100%',
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    paddingHorizontal: 32,
-    paddingVertical: 32,
   },
   headerSection: {
     alignItems: 'center',
     marginBottom: 32,
   },
-  headerIcon: {
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    backgroundColor: '#dbeafe',
-    borderRadius: 50,
-    marginBottom: 16,
-  },
+  headerIcon: iconCircle,
   headerTitle: {
     fontSize: 28,
     fontWeight: '700',
-    color: '#111827',
+    color: colors.gray900,
     marginBottom: 8,
   },
   headerSubtitle: {
     fontSize: 13,
-    color: '#4b5563',
+    color: colors.gray600,
     textAlign: 'center',
   },
   scrollView: {
@@ -60,12 +48,12 @@ export const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   placeButtonSelected: {
-    borderColor: '#2563eb',
-    backgroundColor: '#f0f7ff',
+    borderColor: colors.blue600,
+    backgroundColor: colors.blue50,
   },
   placeButtonUnselected: {
-    borderColor: '#e5e7eb',
-    backgroundColor: '#ffffff',
+    borderColor: colors.gray200,
+    backgroundColor: colors.white,
   },
   placeContent: {
     flexDirection: 'row',
@@ -81,15 +69,15 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   radioButtonSelected: {
-    borderColor: '#2563eb',
-    backgroundColor: '#2563eb',
+    borderColor: colors.blue600,
+    backgroundColor: colors.blue600,
   },
   radioButtonUnselected: {
-    borderColor: '#d1d5db',
+    borderColor: colors.gray300,
   },
   placeName: {
     fontWeight: '500',
-    color: '#111827',
+    color: colors.gray900,
     fontSize: 14,
   },
   buttonContainer: {
@@ -100,13 +88,13 @@ export const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 24,
     paddingVertical: 12,
-    borderColor: '#d1d5db',
+    borderColor: colors.gray300,
     borderWidth: 2,
     borderRadius: 8,
     alignItems: 'center',
   },
   cancelButtonText: {
-    color: '#374151',
+    color: colors.gray700,
     fontWeight: '500',
     fontSize: 13,
   },
@@ -121,19 +109,19 @@ export const styles = StyleSheet.create({
     gap: 8,
   },
   continueButtonEnabled: {
-    backgroundColor: '#2563eb',
+    backgroundColor: colors.blue600,
   },
   continueButtonDisabled: {
-    backgroundColor: '#d1d5db',
+    backgroundColor: colors.gray300,
   },
   continueButtonText: {
     fontWeight: '500',
     fontSize: 13,
   },
   continueButtonTextEnabled: {
-    color: '#ffffff',
+    color: colors.white,
   },
   continueButtonTextDisabled: {
-    color: '#6b7280',
+    color: colors.gray500,
   },
 });

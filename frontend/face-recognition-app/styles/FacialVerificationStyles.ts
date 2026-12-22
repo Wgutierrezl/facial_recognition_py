@@ -1,9 +1,28 @@
 import { StyleSheet } from 'react-native';
+import { colors } from '@/constants/theme';
+
+// Large round icon shown above each result card.
+const resultIconBox = {
+  paddingHorizontal: 40,
+  paddingVertical: 40,
+  borderRadius: 64,
+  marginBottom: 24,
+};
+
+// Dark card that holds the message of each result.
+const resultCard = {
+  backgroundColor: colors.darkCard,
+  borderRadius: 16,
+  paddingHorizontal: 32,
+  paddingVertical: 24,
+  width: '100%',
+  borderWidth: 1,
+} as const;
 
 export const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.95)',
+    backgroundColor: colors.overlay,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
@@ -13,6 +32,16 @@ export const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
   },
+  statusText: {
+    color: colors.white,
+    marginTop: 10,
+  },
+  permissionText: {
+    color: colors.white,
+    marginBottom: 20,
+    textAlign: 'center',
+    fontSize: 16,
+  },
   scanningContainer: {
     alignItems: 'center',
     width: '100%',
@@ -21,17 +50,17 @@ export const styles = StyleSheet.create({
   scanningTitle: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#ffffff',
+    color: colors.white,
     marginBottom: 8,
     textAlign: 'center',
   },
   scanningSubtitle: {
     fontSize: 15,
-    color: '#93c5fd',
+    color: colors.blue300,
     marginBottom: 32,
     textAlign: 'center',
   },
-  
+
   // 🎯 NUEVO: Contenedor para centrar la cámara
   cameraWrapper: {
     position: 'absolute',
@@ -41,20 +70,27 @@ export const styles = StyleSheet.create({
     width: '100%',
     zIndex: 1,
   },
-  
+
+  // Keeps the camera mounted but out of sight while a result is shown.
+  cameraHidden: {
+    position: 'absolute',
+    opacity: 0,
+    pointerEvents: 'none',
+  },
+
   // 🎯 NUEVO: Marco ovalado mejorado y más grande
   scanFrame: {
     width: 280,
     height: 340,
-    borderColor: '#60a5fa',
+    borderColor: colors.blue400,
     borderWidth: 4,
     borderRadius: 170, // Hace el óvalo más pronunciado
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    backgroundColor: '#000',
+    backgroundColor: colors.black,
     // Sombra para dar profundidad
-    shadowColor: '#60a5fa',
+    shadowColor: colors.blue400,
     shadowOffset: {
       width: 0,
       height: 0,
@@ -63,33 +99,39 @@ export const styles = StyleSheet.create({
     shadowRadius: 20,
     elevation: 10,
   },
-  
+
   // 🎯 NUEVO: Cámara que llena todo el espacio
   camera: {
     width: '100%',
     height: '100%',
   },
-  
+
   // 🎯 NUEVO: Overlay de carga sobre la cámara
   loadingOverlay: {
     position: 'absolute',
     width: 280,
     height: 340,
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    backgroundColor: colors.overlayLight,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 170,
   },
-  
+
+  // Empty space the absolutely positioned camera is drawn over.
+  cameraSpacer: {
+    height: 340,
+    marginBottom: 32,
+  },
+
   // 🎯 NUEVO: Botón de captura mejorado
   captureButton: {
     paddingVertical: 16,
     paddingHorizontal: 48,
-    backgroundColor: '#2563eb',
+    backgroundColor: colors.blue600,
     borderRadius: 30,
     marginBottom: 16,
     // Sombra
-    shadowColor: '#2563eb',
+    shadowColor: colors.blue600,
     shadowOffset: {
       width: 0,
       height: 4,
@@ -99,12 +141,12 @@ export const styles = StyleSheet.create({
     elevation: 8,
   },
   captureButtonText: {
-    color: '#ffffff',
+    color: colors.white,
     fontWeight: '700',
     fontSize: 16,
     textAlign: 'center',
   },
-  
+
   // 🎯 NUEVO: Contenedor de preparación
   preparingContainer: {
     flexDirection: 'row',
@@ -115,137 +157,106 @@ export const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   preparingText: {
-    color: '#FCD34D',
+    color: colors.amber300,
     fontSize: 14,
     fontWeight: '500',
   },
-  
+
   // Botón cancelar inferior
   bottomCancelButton: {
     marginTop: 8,
     width: '100%',
     paddingVertical: 14,
     paddingHorizontal: 24,
-    backgroundColor: 'rgba(55, 65, 81, 0.6)',
+    backgroundColor: colors.darkButton,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(156, 163, 175, 0.3)',
+    borderColor: colors.darkButtonBorder,
   },
   bottomCancelButtonText: {
-    color: '#d1d5db',
+    color: colors.gray300,
     textAlign: 'center',
     fontWeight: '600',
     fontSize: 14,
   },
-  
+
   // 🎯 NUEVO: Estado de carga
   loadingContainer: {
     alignItems: 'center',
   },
   loadingIconBox: {
-    paddingHorizontal: 40,
-    paddingVertical: 40,
-    backgroundColor: '#2563eb',
-    borderRadius: 64,
-    marginBottom: 24,
+    ...resultIconBox,
+    backgroundColor: colors.blue600,
   },
   loadingCard: {
-    backgroundColor: 'rgba(17, 24, 39, 0.8)',
-    borderRadius: 16,
-    paddingHorizontal: 32,
-    paddingVertical: 24,
-    width: '100%',
-    borderWidth: 1,
-    borderColor: 'rgba(96, 165, 250, 0.3)',
+    ...resultCard,
+    borderColor: colors.blueBorder,
   },
   loadingTitle: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#93c5fd',
+    color: colors.blue300,
     marginBottom: 8,
     textAlign: 'center',
   },
   loadingSubtitle: {
     fontSize: 15,
-    color: '#9ca3af',
+    color: colors.gray400,
     textAlign: 'center',
   },
-  
+
   // Estados de éxito
   successContainer: {
     alignItems: 'center',
   },
   successIconBox: {
-    paddingHorizontal: 40,
-    paddingVertical: 40,
-    backgroundColor: '#10b981',
-    borderRadius: 64,
-    marginBottom: 24,
+    ...resultIconBox,
+    backgroundColor: colors.emerald500,
   },
   successCard: {
-    backgroundColor: 'rgba(17, 24, 39, 0.8)',
-    borderRadius: 16,
-    paddingHorizontal: 32,
-    paddingVertical: 24,
-    width: '100%',
-    borderWidth: 1,
-    borderColor: 'rgba(74, 222, 128, 0.3)',
+    ...resultCard,
+    borderColor: colors.greenBorder,
   },
   successTitle: {
     fontSize: 26,
     fontWeight: '700',
-    color: '#4ade80',
+    color: colors.green400,
     marginBottom: 8,
     textAlign: 'center',
-  },
-  successSubtitle: {
-    fontSize: 18,
-    color: '#ffffff',
-    marginBottom: 8,
-    textAlign: 'center',
-    fontWeight: '600',
   },
   successDescription: {
     fontSize: 14,
-    color: '#9ca3af',
+    color: colors.gray400,
     textAlign: 'center',
   },
-  
+
   // Estados de error
   errorContainer: {
     alignItems: 'center',
   },
   errorIconBox: {
-    paddingHorizontal: 40,
-    paddingVertical: 40,
-    backgroundColor: '#ef4444',
-    borderRadius: 64,
-    marginBottom: 24,
+    ...resultIconBox,
+    backgroundColor: colors.red500,
   },
   errorCard: {
-    backgroundColor: 'rgba(17, 24, 39, 0.8)',
-    borderRadius: 16,
-    paddingHorizontal: 32,
-    paddingVertical: 24,
-    width: '100%',
+    ...resultCard,
     marginBottom: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(248, 113, 113, 0.3)',
+    borderColor: colors.redBorder,
   },
   errorTitle: {
     fontSize: 26,
     fontWeight: '700',
-    color: '#f87171',
+    color: colors.red400,
     marginBottom: 8,
     textAlign: 'center',
   },
   errorSubtitle: {
     fontSize: 16,
-    color: '#ffffff',
+    color: colors.white,
     marginBottom: 24,
     textAlign: 'center',
   },
-  
+
   // Botones
   buttonContainer: {
     flexDirection: 'row',
@@ -256,13 +267,16 @@ export const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 14,
     paddingHorizontal: 20,
-    backgroundColor: '#374151',
+    backgroundColor: colors.gray700,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#4b5563',
+    borderColor: colors.gray600,
+  },
+  permissionCancelButton: {
+    marginTop: 12,
   },
   cancelButtonText: {
-    color: '#e5e7eb',
+    color: colors.gray200,
     textAlign: 'center',
     fontWeight: '600',
     fontSize: 14,
@@ -271,42 +285,13 @@ export const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 14,
     paddingHorizontal: 20,
-    backgroundColor: '#2563eb',
+    backgroundColor: colors.blue600,
     borderRadius: 10,
   },
   retryButtonText: {
-    color: '#ffffff',
+    color: colors.white,
     textAlign: 'center',
     fontWeight: '600',
     fontSize: 14,
-  },
-  
-  // Estilos antiguos que se mantienen por compatibilidad
-  scanFrameContainer: {
-    marginBottom: 32,
-  },
-  progressBar: {
-    position: 'absolute',
-    height: 4,
-    top: '50%',
-    left: 0,
-    backgroundColor: '#60a5fa',
-  },
-  scanningCard: {
-    backgroundColor: 'rgba(17, 24, 39, 0.8)',
-    borderRadius: 16,
-    paddingHorizontal: 24,
-    paddingVertical: 24,
-    width: '100%',
-  },
-  progressContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  progressText: {
-    color: '#9ca3af',
-    fontSize: 13,
   },
 });
