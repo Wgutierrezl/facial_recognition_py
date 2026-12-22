@@ -1,11 +1,10 @@
 import React from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { Briefcase, Building2 } from 'lucide-react-native';
 import { useAdminContext } from './context/AdminContext';
 import { useAuthContext } from './context/AuthContext';
 import { UserResponse } from '@/functions/models/user';
-import { styles } from '@/styles/AdminDashboardStyles';
-import { colors } from '@/constants/theme';
+import { colors, spacing } from '@/constants/theme';
 import { useAdminAttendance } from '@/hooks/useAdminAttendance';
 import AppHeader from './ui/AppHeader';
 import AttendanceList from './admin/AttendanceList';
@@ -48,7 +47,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
         {/* Gestión de Sedes */}
         <CatalogCard
           title="Sedes"
-          icon={<Building2 size={20} color={colors.gray600} />}
+          icon={<Building2 size={18} color={colors.primaryDark} />}
           items={places}
           addLabel="Agregar sede"
           placeholder="Nombre de la sede"
@@ -59,7 +58,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
         {/* Gestión de Áreas */}
         <CatalogCard
           title="Áreas"
-          icon={<Briefcase size={20} color={colors.gray600} />}
+          icon={<Briefcase size={18} color={colors.primaryDark} />}
           items={areas}
           addLabel="Agregar área"
           placeholder="Nombre del área"
@@ -81,5 +80,31 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  scrollContent: {
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.xxl,
+    paddingHorizontal: spacing.lg,
+    width: '100%',
+    maxWidth: 1280,
+    marginHorizontal: 'auto',
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: colors.text,
+    marginBottom: spacing.xs,
+  },
+  subtitle: {
+    fontSize: 14,
+    color: colors.textMuted,
+    marginBottom: spacing.xl,
+  },
+});
 
 export default AdminDashboard;

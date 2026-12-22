@@ -1,49 +1,99 @@
 import React from 'react';
-import { View } from 'react-native';
-import { Building2, Calendar, Clock, TrendingUp, Users } from 'lucide-react-native';
-import { colors } from '@/constants/theme';
-import { styles } from '@/styles/AdminDashboardStyles';
+import { StyleSheet, Text, View } from 'react-native';
+import { Building2, Calendar, Clock, Users } from 'lucide-react-native';
+import { colors, radius, spacing } from '@/constants/theme';
+import { stat } from '@/styles/common';
 import { AttendanceStats } from '@/utils/attendance';
-import StatCard from '../ui/StatCard';
 
 interface StatsGridProps {
   employeeCount: number;
   stats: AttendanceStats;
 }
 
+interface KpiProps {
+  label: string;
+  value: React.ReactNode;
+  // Draws the icon in the given tint; the tile behind it uses `background`.
+  Icon: typeof Users;
+  tint: string;
+  background: string;
+}
+
+// One KPI card of style A: tinted icon tile, big figure, muted label.
+const Kpi: React.FC<KpiProps> = ({ label, value, Icon, tint, background }) => (
+  <View style={styles.card}>
+    <View style={[styles.iconTile, { backgroundColor: background }]}>
+      <Icon size={18} color={tint} />
+    </View>
+    <Text style={styles.value}>{value}</Text>
+    <Text style={styles.label}>{label}</Text>
+  </View>
+);
+
 // Headline figures of the admin panel, computed on the filtered attendances.
 const StatsGrid: React.FC<StatsGridProps> = ({ employeeCount, stats }) => (
-  <View style={styles.statsContainer}>
-    <StatCard
-      layout="stacked"
+  <View style={styles.grid}>
+    <Kpi
       label="Empleados"
       value={employeeCount}
-      icon={<Users size={24} color={colors.blue600} />}
-      iconBackground={colors.blue100}
-      trailing={<TrendingUp size={20} color={colors.emerald500} />}
+      Icon={Users}
+      tint={colors.primaryDark}
+      background={colors.primarySoft}
     />
-    <StatCard
-      layout="stacked"
+    <Kpi
       label="Horas Esta Semana"
       value={`${stats.thisWeekHours}h`}
-      icon={<Clock size={24} color={colors.green600} />}
-      iconBackground={colors.green100}
+      Icon={Clock}
+      tint={colors.success}
+      background={colors.successSoft}
     />
-    <StatCard
-      layout="stacked"
+    <Kpi
       label="Horas Este Mes"
       value={`${stats.thisMonthHours}h`}
-      icon={<Calendar size={24} color={colors.purple600} />}
-      iconBackground={colors.purple100}
+      Icon={Calendar}
+      tint={colors.warning}
+      background={colors.warningSoft}
     />
-    <StatCard
-      layout="stacked"
+    <Kpi
       label="Total Registros"
       value={stats.totalRecords}
-      icon={<Building2 size={24} color={colors.orange600} />}
-      iconBackground={colors.orange200}
+      Icon={Building2}
+      tint={colors.gray700}
+      background={colors.gray100}
     />
   </View>
 );
+
+const styles = StyleSheet.create({
+  // Two columns: each card takes just under half the row, the gap fills the rest.
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+    marginBottom: spacing.xl,
+  },
+  card: {
+    ...stat.card,
+    flexBasis: '46%',
+    flexGrow: 1,
+  },
+  iconTile: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
+  },
+  value: {
+    ...stat.value,
+    fontSize: 24,
+  },
+  label: {
+    ...stat.label,
+    marginBottom: 0,
+    marginTop: 2,
+  },
+});
 
 export default StatsGrid;
