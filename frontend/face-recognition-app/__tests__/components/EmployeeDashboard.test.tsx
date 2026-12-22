@@ -18,6 +18,7 @@ const refreshMyAttendances = jest.fn().mockResolvedValue(undefined);
 
 function renderDashboard() {
   (useAttendanceContext as jest.Mock).mockReturnValue({
+    attendances: [],
     canMarkEntry: true,
     canMarkExit: false,
     finishedToday: false,

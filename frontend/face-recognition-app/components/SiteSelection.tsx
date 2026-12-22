@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { useAuthContext } from './context/AuthContext';
 import { MapPin, ArrowRight, Check } from 'lucide-react-native';
-import { styles } from '@/styles/SiteSelectionStyles';
-import { colors } from '@/constants/theme';
+import { colors, radius, spacing } from '@/constants/theme';
+import { iconCircle, panel, screen, shadows } from '@/styles/common';
+import Button from './ui/Button';
 
 interface SiteSelectionProps {
   onSelectSite: (placeId: number) => void;
@@ -25,7 +26,7 @@ const SiteSelection: React.FC<SiteSelectionProps> = ({ onSelectSite, onCancel })
       <View style={styles.card}>
         <View style={styles.headerSection}>
           <View style={styles.headerIcon}>
-            <MapPin size={32} color={colors.blue600} />
+            <MapPin size={28} color={colors.primary} />
           </View>
           <Text style={styles.headerTitle}>Selecciona tu Sede</Text>
           <Text style={styles.headerSubtitle}>
@@ -35,70 +36,131 @@ const SiteSelection: React.FC<SiteSelectionProps> = ({ onSelectSite, onCancel })
 
         <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
           <View style={styles.placesContainer}>
-            {places.map((place) => (
-              <TouchableOpacity
-                key={place.id}
-                onPress={() => setSelectedPlaceId(place.id)}
-                style={[
-                  styles.placeButton,
-                  selectedPlaceId === place.id
-                    ? styles.placeButtonSelected
-                    : styles.placeButtonUnselected,
-                ]}
-              >
-                <View style={styles.placeContent}>
-                  <View
-                    style={[
-                      styles.radioButton,
-                      selectedPlaceId === place.id
-                        ? styles.radioButtonSelected
-                        : styles.radioButtonUnselected,
-                    ]}
-                  >
-                    {selectedPlaceId === place.id && (
-                      <Check size={12} color={colors.white} strokeWidth={3} />
-                    )}
+            {places.map((place) => {
+              const selected = selectedPlaceId === place.id;
+              return (
+                <TouchableOpacity
+                  key={place.id}
+                  onPress={() => setSelectedPlaceId(place.id)}
+                  accessibilityState={{ selected }}
+                  style={[styles.placeButton, selected && styles.placeButtonSelected]}
+                >
+                  <View style={styles.placeContent}>
+                    <View style={[styles.radioButton, selected && styles.radioButtonSelected]}>
+                      {selected && <Check size={12} color={colors.white} strokeWidth={3} />}
+                    </View>
+                    <Text style={[styles.placeName, selected && styles.placeNameSelected]}>
+                      {place.name}
+                    </Text>
                   </View>
-                  <Text style={styles.placeName}>{place.name}</Text>
-                </View>
-                <MapPin size={20} color={colors.gray400} />
-              </TouchableOpacity>
-            ))}
+                  <MapPin size={20} color={selected ? colors.primary : colors.gray400} />
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </ScrollView>
 
         <View style={styles.buttonContainer}>
-          <TouchableOpacity
-            onPress={onCancel}
-            style={styles.cancelButton}
-          >
-            <Text style={styles.cancelButtonText}>Cancelar</Text>
-          </TouchableOpacity>
-          
-          <TouchableOpacity
+          <Button label="Cancelar" variant="secondary" onPress={onCancel} style={styles.button} />
+          <Button
+            label="Continuar"
             onPress={handleContinue}
             disabled={!selectedPlaceId}
-            style={[
-              styles.continueButton,
-              selectedPlaceId
-                ? styles.continueButtonEnabled
-                : styles.continueButtonDisabled,
-            ]}
-          >
-            <Text style={[
-              styles.continueButtonText,
-              selectedPlaceId
-                ? styles.continueButtonTextEnabled
-                : styles.continueButtonTextDisabled,
-            ]}>
-              Continuar
-            </Text>
-            <ArrowRight size={20} color={selectedPlaceId ? colors.white : colors.gray500} />
-          </TouchableOpacity>
+            icon={<ArrowRight size={20} color={colors.white} />}
+            style={styles.button}
+          />
         </View>
       </View>
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    ...screen,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  card: {
+    ...panel,
+    maxWidth: 400,
+    width: '100%',
+  },
+  headerSection: {
+    alignItems: 'center',
+    marginBottom: spacing.xl,
+  },
+  headerIcon: iconCircle,
+  headerTitle: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: colors.text,
+    marginBottom: spacing.sm,
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  scrollView: {
+    marginBottom: spacing.xl,
+  },
+  placesContainer: {
+    gap: spacing.md,
+  },
+  placeButton: {
+    ...shadows.sm,
+    minHeight: 56,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    borderRadius: radius.lg,
+    borderWidth: 2,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  placeButtonSelected: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+  placeContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    flexShrink: 1,
+  },
+  radioButton: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: colors.gray300,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioButtonSelected: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
+  },
+  placeName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.text,
+    flexShrink: 1,
+  },
+  placeNameSelected: {
+    color: colors.primaryDark,
+  },
+  buttonContainer: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  button: {
+    flex: 1,
+  },
+});
 
 export default SiteSelection;
