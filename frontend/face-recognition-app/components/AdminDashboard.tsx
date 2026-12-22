@@ -31,7 +31,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
   const {downloadReport} = useAttendanceContext();
   const { getUsers } = useAuthContext();
   const [allAttendances, setAllAttendances] = useState<AttendanceResponse[]>([])
-  const {users, places, areas} = useAuthContext()
+  const { users, places, areas, refreshCatalog } = useAuthContext();
   const [filterSede, setFilterSede] = useState<number | undefined>();
   const [filterArea, setFilterArea] = useState<number | undefined>();
   const [filterEmployee, setFilterEmployee] = useState<string | undefined>();
@@ -135,29 +135,24 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
     };
   }, [filteredAttendances]);
 
-  const handleAddPlace = () => {
-    if (newPlaceName.trim()) {
-      const data:PlaceCreate={
-        name:newPlaceName,
-        latitude:'',
-        longitude:'',
-        radius_meters:80
-      }
-
-      addPlace(data);
+  // On failure addPlace/addArea already alerted; the form stays open to retry.
+  const handleAddPlace = async () => {
+    if (!newPlaceName.trim()) return;
+    const data: PlaceCreate = { name: newPlaceName, latitude: '', longitude: '', radius_meters: 80 };
+    if (await addPlace(data)) {
       setNewPlaceName('');
       setShowAddPlace(false);
+      await refreshCatalog();
     }
   };
 
-  const handleAddArea = () => {
-    if (newAreaName.trim()) {
-      const data:AreaCreate={
-        name:newAreaName
-      }
-      addArea(data);
+  const handleAddArea = async () => {
+    if (!newAreaName.trim()) return;
+    const data: AreaCreate = { name: newAreaName };
+    if (await addArea(data)) {
       setNewAreaName('');
       setShowAddArea(false);
+      await refreshCatalog();
     }
   };
 

@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useState, useEffect } from "react";
+import { createContext, ReactNode, useCallback, useContext, useState, useEffect } from "react";
 import StorageService from "@/functions/storage";
 import { Alert } from "react-native";
 
@@ -38,6 +38,7 @@ interface AuthContextType {
   loginUser: (data: LoginDTO) => Promise<UserResponse | null>;
   loginWithFacial: (data: LogUser) => Promise<UserResponse | null>;
   getUsers: () => Promise<UserResponse[] | null>;
+  refreshCatalog: () => Promise<void>;
   logout: () => void;
 }
 
@@ -51,27 +52,22 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [loading, setLoading] = useState(true);
 
   // Places and areas feed the registration form and the admin filters.
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        setLoading(true);
-        const [placesRes, areasRes] = await Promise.all([
-          GetAllPlaces(),
-          GetAllAreas()
-        ]);
-
-        setPlaces(placesRes ?? []);
-        setAreas(areasRes ?? []);
-
-      } catch (error: any) {
-        Alert.alert("Error", `Ha ocurrido un error inesperado: ${error.message}`);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadData();
+  const refreshCatalog = useCallback(async () => {
+    try {
+      setLoading(true);
+      const [placesRes, areasRes] = await Promise.all([GetAllPlaces(), GetAllAreas()]);
+      setPlaces(placesRes ?? []);
+      setAreas(areasRes ?? []);
+    } catch (error: any) {
+      Alert.alert("Error", `Ha ocurrido un error inesperado: ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    refreshCatalog();
+  }, [refreshCatalog]);
 
   const registerUser = async (
     userData: UserCreate
@@ -163,6 +159,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         loginUser,
         loginWithFacial,
         getUsers,
+        refreshCatalog,
         logout
       }}
     >
