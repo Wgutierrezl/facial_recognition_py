@@ -241,7 +241,7 @@ const EmployeeHistory: React.FC<EmployeeHistoryProps> = ({ user, onBack }) => {
                   <View style={styles.tableCell}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <MapPin size={16} color="#9CA3AF" />
-                      <Text style={styles.cellValue}>{item.user.place.name}</Text>
+                      <Text style={styles.cellValue}>{item.place.name}</Text>
                     </View>
                   </View>
 
