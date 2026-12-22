@@ -111,3 +111,14 @@ it('logout clears the user and the stored session', async () => {
   expect(result.current.currentUser).toBeNull();
   expect(StorageService.ClearSession).toHaveBeenCalled();
 });
+
+it('keeps getUsers stable after loading users, so effects that use it run once', async () => {
+  mocked(users.GetAllUsers).mockResolvedValue([profile]);
+  const { result } = await renderAuth();
+  const getUsers = result.current.getUsers;
+
+  await act(() => result.current.getUsers());
+
+  expect(result.current.users).toEqual([profile]);
+  expect(result.current.getUsers).toBe(getUsers);
+});

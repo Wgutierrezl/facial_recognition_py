@@ -61,24 +61,13 @@ export const styles = StyleSheet.create({
   itemsContainer: {
     gap: 8,
   },
-  placeItem: {
+  catalogItem: {
     padding: 12,
     backgroundColor: colors.gray50,
     borderRadius: 8,
     marginBottom: 8,
   },
-  placeItemText: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: colors.gray900,
-  },
-  areaItem: {
-    padding: 12,
-    backgroundColor: colors.gray50,
-    borderRadius: 8,
-    marginBottom: 8,
-  },
-  areaItemText: {
+  catalogItemText: {
     fontSize: 13,
     fontWeight: '500',
     color: colors.gray900,
@@ -194,9 +183,6 @@ export const styles = StyleSheet.create({
   },
   attendanceEmptyStateText: {
     color: colors.gray500,
-  },
-  attendanceItemsContainer: {
-    // contenedor para los items
   },
   attendanceItemContainer: {
     padding: 24,

@@ -80,7 +80,8 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     }
   };
 
-  const getUsers = async (): Promise<UserResponse[] | null> => {
+  // Stable so screens can load users from an effect without reloading on every render.
+  const getUsers = useCallback(async (): Promise<UserResponse[] | null> => {
     try {
       const response = await GetAllUsers();
       const data = response ?? [];
@@ -91,7 +92,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       setUsers([]);
       return null;
     }
-  };
+  }, []);
 
   const loginUser = async (
     data: LoginDTO

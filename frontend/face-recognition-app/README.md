@@ -70,6 +70,9 @@ frontend/face-recognition-app/
 │   ├── EmployeeHistory.tsx
 │   ├── SiteSelection.tsx
 │   ├── ui/                      ← Piezas compartidas: AppHeader, BackButton, Dropdown, ErrorBox, HoursBadge, StatCard
+│   ├── admin/                   ← Partes del panel de admin: StatsGrid, CatalogCard, FiltersCard, AttendanceList
+│   ├── register/                ← FacialCaptureField del formulario de registro
+│   ├── facial/                  ← Paneles de resultado de la captura facial
 │   └── context/
 │       ├── AuthContext.tsx       ← Estado global de usuario autenticado
 │       ├── AttendanceContext.tsx ← Estado de asistencia activa
@@ -91,7 +94,11 @@ frontend/face-recognition-app/
 │   ├── date.ts                  ← formatDate, weekStart
 │   └── attendance.ts            ← Filtros, suma de horas y estadísticas de asistencia
 ├── __tests__/                   ← Jest: functions, context, components, utils
-└── hooks/                     ← use-color-scheme
+└── hooks/
+    ├── use-color-scheme.ts
+    ├── useAdminAttendance.ts    ← Carga, filtros, estadísticas y exportación del panel de admin
+    ├── useRegisterForm.ts       ← Estado, validación y envío del registro
+    └── useFaceCapture.ts        ← Estado de la cámara y captura manual
 ```
 
 ---
@@ -144,9 +151,10 @@ Los tests viven en `__tests__/`:
 | Carpeta | Qué cubren |
 |---|---|
 | `functions/` | Capa API con axios simulado: parámetros, multipart, mensajes de error y qué respuestas se tragan (401/404) |
-| `context/` | Login (contraseña y rostro), catálogo, estado de asistencia del día, marcar entrada/salida |
+| `context/` | Login (contraseña y rostro), catálogo, estado de asistencia del día, marcar entrada/salida, funciones estables |
 | `components/` | Pantallas con contextos simulados: registro, panel de empleado, historial, panel de admin, captura facial |
 | `utils/` | Fechas, filtros de asistencia y cálculo de horas |
+| `hooks/` | Panel de admin: carga única, filtros, estadísticas y exportación |
 
 La cámara no corre en Jest: `FacialVerification.test.tsx` simula `expo-camera`. El CI (`.github/workflows/frontend-ci.yml`) corre las tres verificaciones en cada PR que toque la app.
 

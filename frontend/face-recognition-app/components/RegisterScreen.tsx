@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
 import { useAuthContext } from './context/AuthContext';
-import { Camera, UserPlus, Check } from 'lucide-react-native';
+import { UserPlus } from 'lucide-react-native';
 import { styles } from '@/styles/RegisterScreenStyles';
 import { colors } from '@/constants/theme';
 import BackButton from './ui/BackButton';
 import Dropdown from './ui/Dropdown';
 import ErrorBox from './ui/ErrorBox';
+import FacialCaptureField from './register/FacialCaptureField';
+import { useRegisterForm } from '@/hooks/useRegisterForm';
 import FacialVerification from './FacialVerification';
-import { ImageFile, LogUser, UserCreate } from '@/functions/models/user';
+import { LogUser } from '@/functions/models/user';
 
 interface RegisterScreenProps {
   onBack: () => void;
@@ -16,66 +18,13 @@ interface RegisterScreenProps {
 }
 
 const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSuccess }) => {
-  const { registerUser, areas, places, loading: contextLoading } = useAuthContext();
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    password: '',
-    area: null as number | null,
-    place: null as number | null,
-  });
-  const [facialCaptured, setFacialCaptured] = useState(false);
-  const [facialFile, setFacialFile] = useState<ImageFile | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const { areas, places, loading: contextLoading } = useAuthContext();
+  const { formData, setField, faceCaptured, setFace, submitting, error, submit } = useRegisterForm(onRegisterSuccess);
   const [showFacialVerification, setShowFacialVerification] = useState(false);
-  const [error, setError] = useState('');
-
-  const handleChange = (name: keyof typeof formData, value: string | number | null) => {
-    setFormData({ ...formData, [name]: value });
-  };
-
-  const handleCaptureFacial = () => {
-    setShowFacialVerification(true);
-  };
 
   const handleFacialVerificationSuccess = (data: LogUser) => {
-    setFacialFile(data.image);
-    setFacialCaptured(true);
+    setFace(data.image);
     setShowFacialVerification(false);
-    setError('');
-  };
-
-  const handleFacialVerificationCancel = () => {
-    setShowFacialVerification(false);
-  };
-
-  const handleSubmit = async () => {
-    if (!formData.name || !formData.email || !formData.password || !formData.area || !formData.place) {
-      setError('Todos los campos son obligatorios');
-      return;
-    }
-
-    if (!facialCaptured || !facialFile) {
-      setError('Debes capturar tu imagen facial');
-      return;
-    }
-
-    const data: UserCreate = {
-      name: formData.name,
-      email: formData.email,
-      password: formData.password,
-      area_id: formData.area,
-      place_id: formData.place,
-      file: facialFile
-    }
-
-    setSubmitting(true);
-    // registerUser already alerted the failure; stay on the form so it can be fixed.
-    const user = await registerUser(data);
-    setSubmitting(false);
-    if (user) {
-      onRegisterSuccess();
-    }
   };
 
   return (
@@ -85,7 +34,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
         <FacialVerification
           actionType="entrada"
           onSuccess={handleFacialVerificationSuccess}
-          onCancel={handleFacialVerificationCancel}
+          onCancel={() => setShowFacialVerification(false)}
         />
       )}
 
@@ -124,7 +73,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
                 </Text>
                 <TextInput
                   value={formData.name}
-                  onChangeText={(value) => handleChange('name', value)}
+                  onChangeText={(value) => setField('name', value)}
                   style={styles.input}
                   placeholder="Juan Pérez"
                   placeholderTextColor={colors.gray400}
@@ -136,7 +85,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
                 <Text style={styles.label}>Email *</Text>
                 <TextInput
                   value={formData.email}
-                  onChangeText={(value) => handleChange('email', value)}
+                  onChangeText={(value) => setField('email', value)}
                   style={styles.input}
                   placeholder="tu@email.com"
                   placeholderTextColor={colors.gray400}
@@ -152,7 +101,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
                 </Text>
                 <TextInput
                   value={formData.password}
-                  onChangeText={(value) => handleChange('password', value)}
+                  onChangeText={(value) => setField('password', value)}
                   style={styles.input}
                   placeholder="••••••"
                   placeholderTextColor={colors.gray400}
@@ -168,7 +117,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
                   value={formData.area}
                   placeholder="Selecciona un área"
                   emptyLabel="No hay áreas disponibles"
-                  onSelect={(value) => handleChange('area', value ?? null)}
+                  onSelect={(value) => setField('area', value ?? null)}
                 />
               </View>
 
@@ -180,43 +129,16 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
                   value={formData.place}
                   placeholder="Selecciona una sede"
                   emptyLabel="No hay sedes disponibles"
-                  onSelect={(value) => handleChange('place', value ?? null)}
+                  onSelect={(value) => setField('place', value ?? null)}
                 />
               </View>
 
               {/* Captura Facial */}
-              <View style={[styles.formGroup, styles.facialContainer]}>
-                <View style={styles.facialIconBox}>
-                  <Camera size={48} color={colors.gray400} />
-                </View>
-                <Text style={styles.facialTitle}>
-                  Captura Facial Obligatoria *
-                </Text>
-                <Text style={styles.facialSubtitle}>
-                  Esta imagen se usará para autenticación y asistencia
-                </Text>
-                {!facialCaptured ? (
-                  <TouchableOpacity
-                    onPress={handleCaptureFacial}
-                    style={styles.captureButton}
-                  >
-                    <Text style={styles.captureButtonText}>Capturar Rostro</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <View style={styles.capturedContainer}>
-                    <View style={styles.capturedIconBox}>
-                      <Check size={32} color={colors.green600} />
-                    </View>
-                    <Text style={styles.capturedText}>
-                      Rostro Capturado
-                    </Text>
-                  </View>
-                )}
-              </View>
+              <FacialCaptureField captured={faceCaptured} onCapture={() => setShowFacialVerification(true)} />
 
               {/* Botón Submit */}
               <TouchableOpacity
-                onPress={handleSubmit}
+                onPress={submit}
                 disabled={submitting}
                 style={[styles.submitButton, submitting && styles.submitButtonDisabled]}
               >

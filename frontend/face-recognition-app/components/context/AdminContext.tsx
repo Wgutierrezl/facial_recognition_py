@@ -1,4 +1,4 @@
-import React, { createContext, useContext, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, ReactNode } from 'react';
 import { Alert } from 'react-native';
 
 import { AreaCreate, AreaResponse } from '@/functions/models/area';
@@ -33,14 +33,15 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const getAllAttendances = async (): Promise<AttendanceResponse[]> => {
+  // Stable so screens can load attendances from an effect without reloading on every render.
+  const getAllAttendances = useCallback(async (): Promise<AttendanceResponse[]> => {
     try {
       return await GetAllAttendance();
     } catch (error: any) {
       Alert.alert(`Error al obtener asistencias: ${error.message}`);
       return [];
     }
-  };
+  }, []);
 
   return (
     <AdminContext.Provider value={{ addPlace, addArea, getAllAttendances }}>
