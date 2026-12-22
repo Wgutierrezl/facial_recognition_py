@@ -4,7 +4,7 @@ import { useAuthContext } from './context/AuthContext';
 import { Camera, UserPlus, ArrowLeft, Check } from 'lucide-react-native';
 import { styles } from '@/styles/RegisterScreenStyles';
 import FacialVerification from './FacialVerification';
-import { UserCreate } from '@/functions/models/user';
+import { ImageFile, LogUser, UserCreate } from '@/functions/models/user';
 
 interface RegisterScreenProps {
   onBack: () => void;
@@ -21,7 +21,8 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
     sede: null as number | null,
   });
   const [facialCaptured, setFacialCaptured] = useState(false);
-  const [facialFile, setFacialFile] = useState<any>(null);
+  const [facialFile, setFacialFile] = useState<ImageFile | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [showFacialVerification, setShowFacialVerification] = useState(false);
   const [error, setError] = useState('');
   const [showAreaPicker, setShowAreaPicker] = useState(false);
@@ -35,9 +36,8 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
     setShowFacialVerification(true);
   };
 
-  const handleFacialVerificationSuccess = (facialFileData: any) => {
-    const image=facialFileData.image || facialFileData
-    setFacialFile(image);
+  const handleFacialVerificationSuccess = (data: LogUser) => {
+    setFacialFile(data.image);
     setFacialCaptured(true);
     setShowFacialVerification(false);
     setError('');
@@ -47,13 +47,13 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
     setShowFacialVerification(false);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!formData.name || !formData.email || !formData.password || !formData.area || !formData.sede) {
       setError('Todos los campos son obligatorios');
       return;
     }
 
-    if (!facialCaptured) {
+    if (!facialCaptured || !facialFile) {
       setError('Debes capturar tu imagen facial');
       return;
     }
@@ -67,8 +67,13 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
       file: facialFile
     }
 
-    registerUser(data);
-    onRegisterSuccess();
+    setSubmitting(true);
+    // registerUser already alerted the failure; stay on the form so it can be fixed.
+    const user = await registerUser(data);
+    setSubmitting(false);
+    if (user) {
+      onRegisterSuccess();
+    }
   };
 
   // Buscar el nombre del área seleccionada
@@ -282,11 +287,14 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
               {/* Botón Submit */}
               <TouchableOpacity
                 onPress={handleSubmit}
-                style={styles.submitButton}
+                disabled={submitting}
+                style={[styles.submitButton, submitting && { opacity: 0.6 }]}
               >
-                <Text style={styles.submitButtonText}>
-                  Registrarse
-                </Text>
+                {submitting ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.submitButtonText}>Registrarse</Text>
+                )}
               </TouchableOpacity>
             </View>
           )}
