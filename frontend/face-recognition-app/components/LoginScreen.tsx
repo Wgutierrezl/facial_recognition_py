@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView } from 'react-native';
 import { useAuthContext } from './context/AuthContext';
 import { LogIn, Scan } from 'lucide-react-native';
 import { styles } from '@/styles/LoginScreenStyles';
 import { colors } from '@/constants/theme';
 import ErrorBox from './ui/ErrorBox';
-import FacialVerification from './FacialVerification';
+import FaceScanner from './FaceScanner';
 import { LoginDTO, LogUser, UserResponse } from '@/functions/models/user';
 
 interface LoginScreenProps {
@@ -37,16 +37,16 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister
     setShowFacialVerification(true);
   };
 
-  const handleFacialVerificationSuccess = async (data: LogUser) => {
-    // facialFileData es el archivo/objeto devuelto por el componente FacialVerification
-    const user = await loginWithFacial(data);
-    if (user) {
+  // One scan attempt: true when the server recognized the face and the session started.
+  const handleFaceScan = useCallback(
+    async (data: LogUser) => {
+      const user = await loginWithFacial(data);
+      if (!user) return false;
       onLogin(user);
-    } else {
-      setError('Rostro no reconocido');
-      setShowFacialVerification(false);
-    }
-  };
+      return true;
+    },
+    [loginWithFacial, onLogin],
+  );
 
   const handleFacialVerificationCancel = () => {
     setShowFacialVerification(false);
@@ -55,13 +55,9 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister
 
   return (
     <View style={styles.container}>
-      {/* Componente de verificación facial */}
+      {/* Face login scans on its own: no capture button */}
       {showFacialVerification && (
-        <FacialVerification
-          actionType="entrada"
-          onSuccess={handleFacialVerificationSuccess}
-          onCancel={handleFacialVerificationCancel}
-        />
+        <FaceScanner onScan={handleFaceScan} onCancel={handleFacialVerificationCancel} />
       )}
 
       <ScrollView 
