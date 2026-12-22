@@ -108,7 +108,7 @@ const FacialVerification: React.FC<FacialVerificationProps> = ({
     );
   }
 
-  // ❌ Sin permisos
+  // Camera permission denied
   if (!permission.granted) {
     return (
       <Modal visible transparent animationType="fade">

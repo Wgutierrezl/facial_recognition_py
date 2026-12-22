@@ -2,12 +2,13 @@
 
 Objective: clean the Expo app (`frontend/face-recognition-app`) without changing behavior.
 Branch: `refactor/frontend-cleanup` (worktree `../facil_rekognition-frontend-refactor`, so Metro on main keeps serving Walter's phone). Delivery: ask-on-risk.
-Checks: no test runner in the app; every task gates on `npx tsc --noEmit` (green) and `npx expo lint` (0 errors; baseline 20 warnings).
+Checks: `npm test` (Jest, added in T10), `npm run typecheck`, `npm run lint` (0 errors).
 
 ## Specs
 
 - S1: "ve revisando el frontend, y si puedes, ve metiéndole un refacfor, porque también esta sucio"
 - S2 (assumption): behavior-preserving. Bugs found during the audit are fixed only in separate, signed-off tasks.
+- S4: add tests to the app on this branch. Walter: "Hay que agregarle los distintos test a este mismo entonces"
 - S3: fix the six audit bugs on this branch, one commit each. Walter: "Claro, hay que arreglarlos"
 
 ## Tasks
@@ -21,6 +22,7 @@ Checks: no test runner in the app; every task gates on `npx tsc --noEmit` (green
 - [ ] T7 (pending decision): expo-router routes instead of `useState` screen switching.
 - [ ] T8 (pending decision): remove unused npm deps (`lucide-react`, `sweetalert2`, `tailwindcss`, `buffer`); needs `npm install` to refresh the lockfile.
 - [x] T9 (S3, inline): audit bugs, one commit each (5d18253, e090a2d, 02ce80d, f18e831, 354083c, HEAD): EmployeeDashboard interval never cleared; RegisterScreen reports success without awaiting; addPlace/addArea not awaited and lists never refresh; facial login does not save `userId`; history shows the user's home place instead of the attendance place; FacialVerification shows "registrada correctamente" before the server confirms.
+- [x] T10 (S4, inline): Jest suite (jest-expo, Testing Library) for the API layer, contexts and screens, with one regression test per T9 bug; frontend CI workflow.
 
 ## Log
 
@@ -30,3 +32,5 @@ Checks: no test runner in the app; every task gates on `npx tsc --noEmit` (green
 - L4: T2 done together with most of T5, because the dead code lived in the API layer: `toApiError`, `imagePart` and `MULTIPART` helpers in `api_function.ts`; `role_functions.ts`, `GetAttendanceByUserId`, `getUserId`, `skipAuth` and unused context members removed; models typed (`ImageFile`, `work_date: string`, `total_hours: number`). Each function keeps its swallow-or-throw contract. Copy change: every "no response" error now reads "No se pudo conectar con el servidor. Verifica tu conexión.". tsc green, lint 0 errors / 2 warnings (both exhaustive-deps; the EmployeeDashboard one is the T9 interval bug).
 - L5 (2026-12-21): "Claro, hay que arreglarlos" (fix the 6 audit bugs here, one commit each).
 - L6: T9 done. Interval cleared in its own effect, with `refreshMyAttendances` made stable via useCallback. Register awaits the result and disables the button while it sends. New `refreshCatalog` in AuthContext runs after a place or area is created. Both logins share `startSession`, which saves the userId. History shows `item.place`. FacialVerification copy now says "¡Rostro capturado!" / "Enviando para verificación..." and the error says "No se pudo capturar el rostro". tsc green, lint clean. Not yet checked on a device.
+- L7 (2026-12-21): "Hay que agregarle los distintos test a este mismo entonces"
+- L8: T10 done. Dev deps: jest ~29.7, jest-expo ~54.0.18, @testing-library/react-native ^13.3.3, react-test-renderer 19.1.0 (pinned to react 19.1.0; latest needs react ^19.3). The worktree now has its own node_modules. 53 tests in 11 suites, about 4 s. RED proof: each T9 regression test fails on the code before its fix (clock, register, catalog refresh, face-login userId, history place, capture copy). Added `accessibilityLabel` "Agregar sede"/"Agregar área" to the "+" buttons so the tests and screen readers can find them. New `.github/workflows/frontend-ci.yml`: typecheck, lint, test on Node 20. Lint has 1 warning left (AdminDashboard exhaustive-deps, baseline; T6 resolves it).

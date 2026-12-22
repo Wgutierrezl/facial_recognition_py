@@ -282,6 +282,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
             </View>
             <TouchableOpacity
               onPress={() => setShowAddPlace(true)}
+              accessibilityLabel="Agregar sede"
               style={styles.addIconButton}
             >
               <Plus size={20} color="#2563EB" />
@@ -333,6 +334,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }) => {
             </View>
             <TouchableOpacity
               onPress={() => setShowAddArea(true)}
+              accessibilityLabel="Agregar área"
               style={styles.addIconButton}
             >
               <Plus size={20} color="#2563EB" />

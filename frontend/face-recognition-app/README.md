@@ -86,6 +86,7 @@ frontend/face-recognition-app/
 │   ├── storage.ts               ← Wrapper de expo-secure-store
 │   └── models/                  ← Interfaces TypeScript (user, attendance, area, place, role)
 ├── styles/                      ← StyleSheet por pantalla
+├── __tests__/                   ← Jest: functions, context, components
 └── hooks/                     ← use-color-scheme
 ```
 
@@ -125,6 +126,24 @@ npx expo start
 ```
 
 Escanear el QR con la app **Expo Go** (iOS / Android).
+
+## Tests y verificación
+
+```bash
+npm test            # Jest (jest-expo + Testing Library)
+npm run typecheck   # tsc --noEmit
+npm run lint        # expo lint
+```
+
+Los tests viven en `__tests__/`:
+
+| Carpeta | Qué cubren |
+|---|---|
+| `functions/` | Capa API con axios simulado: parámetros, multipart, mensajes de error y qué respuestas se tragan (401/404) |
+| `context/` | Login (contraseña y rostro), catálogo, estado de asistencia del día, marcar entrada/salida |
+| `components/` | Pantallas con contextos simulados: registro, panel de empleado, historial, panel de admin, captura facial |
+
+La cámara no corre en Jest: `FacialVerification.test.tsx` simula `expo-camera`. El CI (`.github/workflows/frontend-ci.yml`) corre las tres verificaciones en cada PR que toque la app.
 
 ---
 
