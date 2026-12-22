@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LogOut, MapPin } from 'lucide-react-native';
 import { colors, radius } from '@/constants/theme';
 import { longDate } from '@/utils/date';
+import { useTimeFormatter } from '@/hooks/useTimeFormatter';
 
 interface DashboardHeaderProps {
   name: string;
@@ -24,7 +25,9 @@ export function initials(name: string): string {
 // Indigo header of the employee dashboard: avatar, date, greeting, logout, clock and place pill.
 const DashboardHeader: React.FC<DashboardHeaderProps> = ({ name, placeName, now, onLogout }) => {
   const firstName = name.trim().split(/\s+/)[0];
-  const clock = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: false });
+  // "17:30", or "5:30" with a smaller "p. m." in the 12-hour format.
+  const [clock, ...period] = useTimeFormatter()(now).split(' ');
+  const suffix = period.join(' ');
 
   return (
     <View style={styles.header}>
@@ -47,7 +50,10 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({ name, placeName, now,
       </View>
 
       <View style={styles.bottomRow}>
-        <Text style={styles.clock}>{clock}</Text>
+        <Text style={styles.clock}>
+          {clock}
+          {suffix ? <Text style={styles.clockSuffix}>{` ${suffix}`}</Text> : null}
+        </Text>
         <View style={styles.placePill}>
           <MapPin size={14} color={colors.white} />
           <Text style={styles.placeText} numberOfLines={1}>{placeName}</Text>
@@ -120,6 +126,11 @@ const styles = StyleSheet.create({
     letterSpacing: -1.5,
     color: colors.white,
     fontVariant: ['tabular-nums'],
+  },
+  clockSuffix: {
+    fontSize: 20,
+    fontWeight: '700',
+    letterSpacing: 0,
   },
   placePill: {
     flexDirection: 'row',

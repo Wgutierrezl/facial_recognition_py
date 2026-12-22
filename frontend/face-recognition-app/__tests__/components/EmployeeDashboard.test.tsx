@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import EmployeeDashboard from '@/components/EmployeeDashboard';
 import { useAttendanceContext } from '@/components/context/AttendanceContext';
+import { SettingsContext } from '@/components/context/SettingsContext';
 
 jest.mock('@/components/context/AttendanceContext');
 
@@ -30,7 +31,7 @@ function attendance(overrides: Record<string, unknown>) {
   };
 }
 
-function renderDashboard(context: Record<string, unknown> = {}) {
+function renderDashboard(context: Record<string, unknown> = {}, timeFormat: '12h' | '24h' = '24h') {
   (useAttendanceContext as jest.Mock).mockReturnValue({
     attendances: [],
     canMarkEntry: true,
@@ -45,7 +46,12 @@ function renderDashboard(context: Record<string, unknown> = {}) {
     onSelectSiteForEntry: jest.fn(),
     onMarkExit: jest.fn(),
   };
-  render(<EmployeeDashboard user={user} {...props} />);
+  const settings = { timeFormat, setTimeFormat: jest.fn(), refreshSettings: jest.fn() };
+  render(
+    <SettingsContext.Provider value={settings}>
+      <EmployeeDashboard user={user} {...props} />
+    </SettingsContext.Provider>
+  );
   return props;
 }
 
@@ -158,4 +164,21 @@ it('lists the last three records with date tile and hours badge', () => {
 it('shows an empty state without records', () => {
   renderDashboard();
   expect(screen.getByText('Aún no tienes registros')).toBeTruthy();
+});
+
+it('shows the shift start and the records in the 12-hour format the admin chose', () => {
+  renderDashboard(
+    {
+      canMarkEntry: false,
+      canMarkExit: true,
+      attendances: [
+        attendance({ id: 1, exit_time: null, total_hours: null, entry_time: '08:05:00' }),
+        attendance({ id: 2, work_date: '2026-12-18', entry_time: '08:05:00', exit_time: '17:30:00' }),
+      ],
+    },
+    '12h'
+  );
+
+  expect(screen.getByText('En turno desde 8:05 a. m.')).toBeTruthy();
+  expect(screen.getByText('8:05 a. m. – 5:30 p. m.')).toBeTruthy();
 });

@@ -1,3 +1,7 @@
+import type { TimeFormat } from '@/functions/models/settings';
+
+export type { TimeFormat };
+
 // Formats a `YYYY-MM-DD` (or ISO) date as e.g. "lun, 21 dic 2026".
 // The date is built from its parts so it stays on the same day in every time zone.
 export function formatDate(dateStr: string): string {
@@ -37,7 +41,19 @@ export function dateTile(dateStr: string): { day: string; month: string } {
   return { day: String(date.getDate()), month: month.slice(0, 3).toUpperCase() };
 }
 
-// "HH:MM" from a "HH:MM[:SS]" time.
-export function shortTime(time: string): string {
-  return time.slice(0, 5);
+
+// Time of day without seconds in the organization format: "24h" -> "08:05", "17:30";
+// "12h" -> "8:05 a. m.", "5:30 p. m.", "12:00 p. m.", "12:15 a. m.".
+// Accepts a "HH:MM[:SS]" time or a Date (its local hours and minutes).
+export function formatTime(time: string | Date, format: TimeFormat): string {
+  const [hours, minutes] =
+    typeof time === 'string'
+      ? time.split(':').map(Number)
+      : [time.getHours(), time.getMinutes()];
+  const mm = String(minutes).padStart(2, '0');
+  if (format === '12h') {
+    const suffix = hours < 12 ? 'a. m.' : 'p. m.';
+    return `${hours % 12 || 12}:${mm} ${suffix}`;
+  }
+  return `${String(hours).padStart(2, '0')}:${mm}`;
 }

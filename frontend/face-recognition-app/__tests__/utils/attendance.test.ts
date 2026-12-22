@@ -2,7 +2,6 @@ import {
   attendanceStats,
   dateKey,
   periodRange,
-  shortTime,
   todayStats,
   filterAttendances,
   filterHistory,
@@ -140,13 +139,6 @@ describe('periodRange', () => {
 
   it('covers the whole calendar month for "month"', () => {
     expect(periodRange('month', now)).toEqual({ startDate: '2026-12-01', endDate: '2026-12-31' });
-  });
-});
-
-describe('shortTime', () => {
-  it('drops the seconds of a HH:MM:SS time', () => {
-    expect(shortTime('07:58:12')).toBe('07:58');
-    expect(shortTime('07:58')).toBe('07:58');
   });
 });
 

@@ -9,11 +9,17 @@ import { GetAllPlaces } from '@/functions/place_functions';
 
 jest.mock('@/functions/storage');
 jest.mock('@/functions/users_functions');
-jest.mock('@/functions/attendance_functions');
+// Requests are mocked; the face-error classifier the verify route uses stays real.
+jest.mock('@/functions/attendance_functions', () => ({
+  ...jest.createMockFromModule<object>('@/functions/attendance_functions'),
+  isRetryableFaceError: jest.requireActual('@/functions/attendance_functions').isRetryableFaceError,
+}));
 jest.mock('@/functions/area_functions');
 jest.mock('@/functions/place_functions');
+// The settings provider loads the time format after login; unmocked it would hit the network.
+jest.mock('@/functions/settings_functions');
 
-// The camera cannot run under Jest: the stub confirms or cancels the capture on press.
+// Register still uses the manual capture modal: the stub confirms or cancels it on press.
 jest.mock('@/components/FacialVerification', () => {
   const { Text: RNText, TouchableOpacity: Touchable, View: RNView } = jest.requireActual('react-native');
   return {
@@ -31,6 +37,22 @@ jest.mock('@/components/FacialVerification', () => {
     ),
   };
 });
+
+// Check-in/out scans automatically: a camera that is ready at once and returns a fixed photo.
+jest.mock('expo-camera', () => {
+  const React = require('react');
+  const { View: RNView } = jest.requireActual('react-native');
+  const CameraView = React.forwardRef(({ onCameraReady }: any, ref: any) => {
+    React.useImperativeHandle(ref, () => ({
+      takePictureAsync: async () => ({ uri: 'file:///face.jpg' }),
+    }));
+    React.useEffect(() => onCameraReady?.(), [onCameraReady]);
+    return <RNView />;
+  });
+  return { CameraView, useCameraPermissions: () => [{ granted: true }, jest.fn()] };
+});
+
+const scannedFace = { uri: 'file:///face.jpg', name: 'face.jpg', type: 'image/jpeg' };
 
 const mocked = <T extends (...args: any[]) => any>(fn: T) => fn as unknown as jest.MockedFunction<T>;
 
@@ -153,7 +175,7 @@ it('keeps an employee out of the admin dashboard', async () => {
   await waitFor(() => expect(app.getPathname()).toBe('/employee'));
 });
 
-it('check-in passes the chosen place to verification and returns to the dashboard', async () => {
+it('check-in scans the face with the chosen place and returns to the dashboard', async () => {
   mocked(attendance.RegisterEntrance).mockResolvedValue({ id: 1 } as any);
   const app = await login(employee);
   await waitFor(() => expect(app.getPathname()).toBe('/employee'));
@@ -163,20 +185,10 @@ it('check-in passes the chosen place to verification and returns to the dashboar
   fireEvent.press(screen.getByText('Branch North'));
   fireEvent.press(screen.getByText('Continuar'));
 
-  await waitFor(() => expect(app.getPathname()).toBe('/employee/verify'));
-  expect(app.getSearchParams()).toEqual({ action: 'entrada', placeId: '7' });
-  expect(screen.getByText('verificar entrada')).toBeTruthy();
-
-  await act(async () => {
-    fireEvent.press(screen.getByText('Confirmar rostro'));
-  });
-
-  expect(attendance.RegisterEntrance).toHaveBeenCalledWith({
-    place_id: 7,
-    file: { uri: 'file:///face.jpg' },
-  });
+  await waitFor(() => expect(attendance.RegisterEntrance).toHaveBeenCalledWith({ place_id: 7, file: scannedFace }));
   await waitFor(() => expect(app.getPathname()).toBe('/employee'));
   expect(Alert.alert).toHaveBeenCalledWith('Éxito', 'Entrada registrada correctamente');
+  expect(attendance.RegisterEntrance).toHaveBeenCalledTimes(1);
 });
 
 it('check-in without a place alerts and returns to the dashboard', async () => {
@@ -187,34 +199,27 @@ it('check-in without a place alerts and returns to the dashboard', async () => {
     const { router } = require('expo-router');
     router.push({ pathname: '/employee/verify', params: { action: 'entrada' } });
   });
-  await act(async () => {
-    fireEvent.press(screen.getByText('Confirmar rostro'));
-  });
 
   expect(Alert.alert).toHaveBeenCalledWith('Error', 'No se seleccionó una sede');
   expect(attendance.RegisterEntrance).not.toHaveBeenCalled();
   await waitFor(() => expect(app.getPathname()).toBe('/employee'));
 });
 
-it('check-out verifies the face and returns to the dashboard', async () => {
+it('check-out scans the face and returns to the dashboard', async () => {
   mocked(attendance.GetActualAttendance).mockResolvedValue({ id: 1, exit_time: null } as any);
   mocked(attendance.RegisterExit).mockResolvedValue({ id: 1 } as any);
   const app = await login(employee);
   await waitFor(() => expect(screen.getByText('Marcar salida')).toBeTruthy());
 
   fireEvent.press(screen.getByText('Marcar salida'));
-  await waitFor(() => expect(app.getPathname()).toBe('/employee/verify'));
-  expect(app.getSearchParams()).toEqual({ action: 'salida' });
-
-  await act(async () => {
-    fireEvent.press(screen.getByText('Confirmar rostro'));
-  });
-
-  expect(attendance.RegisterExit).toHaveBeenCalledWith({ file: { uri: 'file:///face.jpg' } });
+  await waitFor(() => expect(attendance.RegisterExit).toHaveBeenCalledWith({ file: scannedFace }));
   await waitFor(() => expect(app.getPathname()).toBe('/employee'));
+  expect(Alert.alert).toHaveBeenCalledWith('Éxito', 'Salida registrada correctamente');
 });
 
-it('cancelling site selection or verification returns to the dashboard', async () => {
+it('cancelling site selection or the face scan returns to the dashboard', async () => {
+  // The scan never gets an answer, so only cancel can leave it.
+  mocked(attendance.RegisterEntrance).mockReturnValue(new Promise(() => {}));
   const app = await login(employee);
   await waitFor(() => expect(app.getPathname()).toBe('/employee'));
 
@@ -228,9 +233,11 @@ it('cancelling site selection or verification returns to the dashboard', async (
   fireEvent.press(screen.getByText('HQ'));
   fireEvent.press(screen.getByText('Continuar'));
   await waitFor(() => expect(app.getPathname()).toBe('/employee/verify'));
-  fireEvent.press(screen.getByText('Cancelar verificación'));
+  expect(app.getSearchParams()).toEqual({ action: 'entrada', placeId: '1' });
+  const cancelButtons = screen.getAllByRole('button', { name: 'Cancelar' });
+  fireEvent.press(cancelButtons[cancelButtons.length - 1]);
   await waitFor(() => expect(app.getPathname()).toBe('/employee'));
-  expect(attendance.RegisterEntrance).not.toHaveBeenCalled();
+  expect(Alert.alert).not.toHaveBeenCalledWith('Éxito', 'Entrada registrada correctamente');
 });
 
 it('history opens from the dashboard and goes back to it', async () => {

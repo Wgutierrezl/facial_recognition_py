@@ -4,8 +4,9 @@ import { Download } from 'lucide-react-native';
 import { colors, radius, spacing } from '@/constants/theme';
 import { shadows } from '@/styles/common';
 import { AttendanceResponse } from '@/functions/models/attendance';
-import { dateKey, Period, shortTime } from '@/utils/attendance';
+import { dateKey, Period } from '@/utils/attendance';
 import { formatDate } from '@/utils/date';
+import { useTimeFormatter } from '@/hooks/useTimeFormatter';
 import Badge from '../ui/Badge';
 import Pager, { usePagedList } from '../ui/Pager';
 import UserAvatar from '../ui/UserAvatar';
@@ -26,12 +27,12 @@ interface AttendanceListProps {
   onExport: () => void;
 }
 
-// "Entrada 07:58 · HQ" while in shift, "07:30 – 12:05 · HQ" once finished;
-// days other than today start with the date.
-function subtitle(attendance: AttendanceResponse, today: string): string {
+// "Entrada 07:58 · HQ" while in shift, "07:30 – 12:05 · HQ" once finished (times in
+// the organization format); days other than today start with the date.
+function subtitle(attendance: AttendanceResponse, today: string, time: (t: string) => string): string {
   const times = attendance.exit_time
-    ? `${shortTime(attendance.entry_time)} – ${shortTime(attendance.exit_time)}`
-    : `Entrada ${shortTime(attendance.entry_time)}`;
+    ? `${time(attendance.entry_time)} – ${time(attendance.exit_time)}`
+    : `Entrada ${time(attendance.entry_time)}`;
   const line = `${times} · ${attendance.place.name}`;
   const day = String(attendance.work_date).split('T')[0];
   return day === today ? line : `${formatDate(day)} · ${line}`;
@@ -40,6 +41,7 @@ function subtitle(attendance: AttendanceResponse, today: string): string {
 // One attendance: photo, employee, times and place, status chip.
 const AttendanceRow: React.FC<{ attendance: AttendanceResponse; today: string }> = ({ attendance, today }) => {
   const finished = Boolean(attendance.exit_time);
+  const time = useTimeFormatter();
   return (
     <View style={styles.row}>
       <UserAvatar userId={attendance.user.user_id} name={attendance.user.name} size={40} />
@@ -48,7 +50,7 @@ const AttendanceRow: React.FC<{ attendance: AttendanceResponse; today: string }>
           {attendance.user.name}
         </Text>
         <Text style={styles.muted} numberOfLines={1}>
-          {subtitle(attendance, today)}
+          {subtitle(attendance, today, time)}
         </Text>
       </View>
       <Badge label={finished ? 'Completo' : 'En turno'} tone={finished ? 'success' : 'warning'} />

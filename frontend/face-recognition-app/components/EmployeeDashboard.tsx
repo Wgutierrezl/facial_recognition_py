@@ -7,7 +7,7 @@ import { LogOut, LogIn as LogInIcon } from 'lucide-react-native';
 import { colors } from '@/constants/theme';
 import { shadows } from '@/styles/common';
 import { attendanceStats, sortByDateDesc } from '@/utils/attendance';
-import { shortTime } from '@/utils/date';
+import { useTimeFormatter } from '@/hooks/useTimeFormatter';
 import Badge, { BadgeTone } from './ui/Badge';
 import DashboardHeader from './employee/DashboardHeader';
 import ActionButton from './employee/ActionButton';
@@ -27,10 +27,11 @@ const RECENT_LIMIT = 3;
 function todayStatus(
   canMarkExit: boolean,
   finishedToday: boolean,
-  open: AttendanceResponse | undefined
+  open: AttendanceResponse | undefined,
+  time: (t: string) => string
 ): { line: string; label: string; tone: BadgeTone } {
   if (canMarkExit) {
-    const line = open ? `En turno desde ${shortTime(open.entry_time)}` : 'En turno';
+    const line = open ? `En turno desde ${time(open.entry_time)}` : 'En turno';
     return { line, label: 'En turno', tone: 'primary' };
   }
   if (finishedToday) {
@@ -80,7 +81,8 @@ const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
     [attendances]
   );
 
-  const status = todayStatus(canMarkExit, finishedToday, openAttendance);
+  const time = useTimeFormatter();
+  const status = todayStatus(canMarkExit, finishedToday, openAttendance, time);
 
   return (
     <ScrollView

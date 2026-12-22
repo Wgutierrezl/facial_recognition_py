@@ -3,7 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { AttendanceResponse } from '@/functions/models/attendance';
 import { colors } from '@/constants/theme';
 import { shadows } from '@/styles/common';
-import { dateTile, shortTime } from '@/utils/date';
+import { dateTile } from '@/utils/date';
+import { useTimeFormatter } from '@/hooks/useTimeFormatter';
 import Badge from '../ui/Badge';
 import DateTile from './DateTile';
 
@@ -14,8 +15,9 @@ export function formatHours(hours: number): string {
 
 // Attendance line of the dashboard and the history: date tile, place, entry–exit times and hours.
 const AttendanceRow: React.FC<{ attendance: AttendanceResponse }> = ({ attendance }) => {
+  const time = useTimeFormatter();
   const tile = dateTile(attendance.work_date);
-  const exit = attendance.exit_time ? shortTime(attendance.exit_time) : '--:--';
+  const exit = attendance.exit_time ? time(attendance.exit_time) : '--:--';
   const finished = attendance.exit_time !== null && attendance.total_hours !== null;
 
   return (
@@ -23,7 +25,7 @@ const AttendanceRow: React.FC<{ attendance: AttendanceResponse }> = ({ attendanc
       <DateTile day={tile.day} month={tile.month} />
       <View style={styles.body}>
         <Text style={styles.place} numberOfLines={1}>{attendance.place.name}</Text>
-        <Text style={styles.times}>{`${shortTime(attendance.entry_time)} – ${exit}`}</Text>
+        <Text style={styles.times}>{`${time(attendance.entry_time)} – ${exit}`}</Text>
       </View>
       {finished ? (
         <Badge label={formatHours(attendance.total_hours ?? 0)} tone="success" />

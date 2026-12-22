@@ -4,6 +4,7 @@ import AdminDashboard from '@/components/AdminDashboard';
 import { useAdminContext } from '@/components/context/AdminContext';
 import { useAuthContext } from '@/components/context/AuthContext';
 import { useAttendanceContext } from '@/components/context/AttendanceContext';
+import { SettingsContext } from '@/components/context/SettingsContext';
 
 jest.mock('@/components/context/AdminContext');
 jest.mock('@/components/context/AuthContext');
@@ -51,7 +52,7 @@ const manyToday = (count: number) =>
     entry_time: `08:${pad(index + 1)}:00`,
   }));
 
-function renderDashboard(list: any[] = attendances) {
+function renderDashboard(list: any[] = attendances, timeFormat: '12h' | '24h' = '24h') {
   (useAdminContext as jest.Mock).mockReturnValue({
     addPlace,
     addArea,
@@ -65,7 +66,12 @@ function renderDashboard(list: any[] = attendances) {
     refreshCatalog,
   });
   (useAttendanceContext as jest.Mock).mockReturnValue({ downloadReport });
-  render(<AdminDashboard user={admin} onLogout={jest.fn()} onOpenEmployees={onOpenEmployees} />);
+  const settings = { timeFormat, setTimeFormat: jest.fn(), refreshSettings: jest.fn() };
+  render(
+    <SettingsContext.Provider value={settings}>
+      <AdminDashboard user={admin} onLogout={jest.fn()} onOpenEmployees={onOpenEmployees} />
+    </SettingsContext.Provider>
+  );
 }
 
 beforeEach(() => jest.clearAllMocks());
@@ -273,4 +279,16 @@ it('asks for the new place name in a dialog that "Cancelar" closes', async () =>
   expect(screen.queryByText('Nueva sede')).toBeNull();
   expect(screen.queryByPlaceholderText('Nombre de la sede')).toBeNull();
   await waitFor(() => expect(screen.getByText('Entrada 07:58 · HQ')).toBeTruthy());
+});
+
+it('shows the attendance times in the 12-hour format the admin chose', async () => {
+  renderDashboard([{ ...attendances[0], entry_time: '08:05:00' }], '12h');
+  await waitFor(() => expect(screen.getByText('Entrada 8:05 a. m. · HQ')).toBeTruthy());
+});
+
+it('opens the "Ajustes" dialog from the header', async () => {
+  renderDashboard();
+  await waitFor(() => expect(screen.getByText('Ana Gómez')).toBeTruthy());
+  fireEvent.press(screen.getByLabelText('Ajustes'));
+  expect(screen.getByText('Formato de hora')).toBeTruthy();
 });

@@ -11,6 +11,7 @@ import AttendanceList from './admin/AttendanceList';
 import CatalogRow from './admin/CatalogRow';
 import FilterBar from './admin/FilterBar';
 import KpiGrid from './admin/KpiGrid';
+import SettingsButton from './admin/SettingsButton';
 
 interface AdminDashboardProps {
   user: UserResponse;
@@ -36,14 +37,17 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout, onOpenE
           title={`Hola, ${user.name}`}
           overlap
           trailing={
-            <TouchableOpacity
-              onPress={onLogout}
-              accessibilityRole="button"
-              accessibilityLabel="Cerrar sesión"
-              style={headerButton}
-            >
-              <LogOut size={20} color={colors.white} />
-            </TouchableOpacity>
+            <View style={styles.headerActions}>
+              <SettingsButton />
+              <TouchableOpacity
+                onPress={onLogout}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar sesión"
+                style={headerButton}
+              >
+                <LogOut size={20} color={colors.white} />
+              </TouchableOpacity>
+            </View>
           }
         />
 
@@ -102,6 +106,10 @@ const styles = StyleSheet.create({
   },
   scroll: {
     paddingBottom: spacing.xxl,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
   },
   section: {
     marginBottom: spacing.lg,

@@ -139,11 +139,6 @@ export function periodRange(period: Period, now: Date = new Date()): { startDate
   return { startDate: today, endDate: today };
 }
 
-// "07:58:12" -> "07:58".
-export function shortTime(time: string): string {
-  return time.slice(0, 5);
-}
-
 export interface TodayStats {
   attendances: number;
   // Attendances of today without an exit yet.
