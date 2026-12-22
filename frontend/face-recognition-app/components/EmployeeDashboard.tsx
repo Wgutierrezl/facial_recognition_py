@@ -1,22 +1,17 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
 import { useAttendanceContext } from './context/AttendanceContext';
 import { UserResponse } from '@/functions/models/user';
-import {
-  LogOut,
-  History,
-  MapPin,
-  Briefcase,
-  LogIn as LogInIcon,
-  AlertTriangle,
-  ChevronRight,
-} from 'lucide-react-native';
-import { colors, radius, spacing } from '@/constants/theme';
-import { card, screen, stat } from '@/styles/common';
-import { attendanceStats } from '@/utils/attendance';
-import AppHeader from './ui/AppHeader';
+import { AttendanceResponse } from '@/functions/models/attendance';
+import { LogOut, LogIn as LogInIcon } from 'lucide-react-native';
+import { colors } from '@/constants/theme';
+import { shadows } from '@/styles/common';
+import { attendanceStats, sortByDateDesc } from '@/utils/attendance';
+import { shortTime } from '@/utils/date';
 import Badge, { BadgeTone } from './ui/Badge';
-import Button from './ui/Button';
+import DashboardHeader from './employee/DashboardHeader';
+import ActionButton from './employee/ActionButton';
+import AttendanceRow from './employee/AttendanceRow';
 
 interface EmployeeDashboardProps {
   user: UserResponse;
@@ -26,19 +21,22 @@ interface EmployeeDashboardProps {
   onMarkExit: () => void;
 }
 
-// Chip and caption of the "Estado de hoy" card, from today's attendance flags.
-function todayStatus(canMarkExit: boolean, finishedToday: boolean): {
-  label: string;
-  tone: BadgeTone;
-  caption: string;
-} {
+const RECENT_LIMIT = 3;
+
+// Status line and chip of the "Estado de hoy" card, from today's attendance flags.
+function todayStatus(
+  canMarkExit: boolean,
+  finishedToday: boolean,
+  open: AttendanceResponse | undefined
+): { line: string; label: string; tone: BadgeTone } {
   if (canMarkExit) {
-    return { label: 'En turno', tone: 'primary', caption: 'Dentro - Trabajando' };
+    const line = open ? `En turno desde ${shortTime(open.entry_time)}` : 'En turno';
+    return { line, label: 'En turno', tone: 'primary' };
   }
   if (finishedToday) {
-    return { label: 'Completado', tone: 'success', caption: 'Jornada finalizada' };
+    return { line: 'Jornada completada', label: 'Completado', tone: 'success' };
   }
-  return { label: 'Sin marcar', tone: 'warning', caption: 'Fuera - Sin Registro' };
+  return { line: 'Sin marcar entrada', label: 'Pendiente', tone: 'warning' };
 }
 
 const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
@@ -72,261 +70,177 @@ const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
     [attendances]
   );
 
-  const formattedTime = currentTime.toLocaleTimeString('es-ES', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
+  const recent = React.useMemo(
+    () => sortByDateDesc(attendances).slice(0, RECENT_LIMIT),
+    [attendances]
+  );
 
-  const formattedDate = currentTime.toLocaleDateString('es-ES', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+  const openAttendance = React.useMemo(
+    () => sortByDateDesc(attendances).find((att) => att.exit_time === null),
+    [attendances]
+  );
 
-  const status = todayStatus(canMarkExit, finishedToday);
+  const status = todayStatus(canMarkExit, finishedToday, openAttendance);
 
   return (
-    <View style={styles.container}>
-      <AppHeader
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+    >
+      <DashboardHeader
         name={user.name}
-        subtitle={user.area.name}
-        avatarColor={colors.blue600}
+        placeName={user.place.name}
+        now={currentTime}
         onLogout={onLogout}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Clock */}
-        <View style={styles.clockCard}>
-          <Text style={styles.clockTime}>{formattedTime}</Text>
-          <Text style={styles.clockDate}>{formattedDate}</Text>
-
-          <View style={styles.infoRow}>
-            <View style={styles.infoChip}>
-              <MapPin size={16} color={colors.primaryDark} />
-              <View>
-                <Text style={styles.infoLabel}>Sede Actual</Text>
-                <Text style={styles.infoValue}>{user.place.name}</Text>
-              </View>
-            </View>
-            <View style={styles.infoChip}>
-              <Briefcase size={16} color={colors.primaryDark} />
-              <View>
-                <Text style={styles.infoLabel}>Área</Text>
-                <Text style={styles.infoValue}>{user.area.name}</Text>
-              </View>
-            </View>
-          </View>
+      {/* Today's status, pulled up over the header */}
+      <View style={styles.statusCard}>
+        <View style={styles.statusText}>
+          <Text style={styles.statusLabel}>Estado de hoy</Text>
+          <Text style={styles.statusLine}>{status.line}</Text>
         </View>
+        <Badge label={status.label} tone={status.tone} />
+      </View>
 
-        {/* Today's status */}
-        <View style={styles.statusCard}>
-          <View style={styles.statusHeader}>
-            <Text style={styles.sectionTitle}>Estado de hoy</Text>
-            <Badge label={status.label} tone={status.tone} />
-          </View>
-          <Text style={styles.statusCaption}>{status.caption}</Text>
-          {finishedToday && (
-            <Text style={styles.statusHint}>Vuelve mañana para registrar tu entrada</Text>
-          )}
-        </View>
-
-        {/* Actions */}
-        <View style={styles.actionButtons}>
-          {canMarkEntry && (
-            <Button
-              label="Marcar Entrada"
-              onPress={onSelectSiteForEntry}
-              icon={<LogInIcon size={22} color={colors.white} />}
-            />
-          )}
-
-          {canMarkExit && (
-            <Button
-              label="Marcar Salida"
-              variant="danger"
-              onPress={onMarkExit}
-              icon={<LogOut size={22} color={colors.white} />}
-            />
-          )}
-
-          <TouchableOpacity onPress={onNavigateToHistory} style={styles.historyRow}>
-            <View style={styles.historyIcon}>
-              <History size={22} color={colors.primary} />
-            </View>
-            <View style={styles.historyBody}>
-              <Text style={styles.historyTitle}>Mi Historial</Text>
-              <Text style={styles.historySubtitle}>Ver registro de asistencias</Text>
-            </View>
-            <ChevronRight size={20} color={colors.textMuted} />
-          </TouchableOpacity>
+      <View style={styles.body}>
+        {/* Entry and exit */}
+        <View style={styles.actions}>
+          <ActionButton
+            label="Marcar entrada"
+            onPress={onSelectSiteForEntry}
+            disabled={!canMarkEntry}
+            renderIcon={(color) => <LogInIcon size={20} color={color} />}
+          />
+          <ActionButton
+            label="Marcar salida"
+            onPress={onMarkExit}
+            disabled={!canMarkExit}
+            renderIcon={(color) => <LogOut size={20} color={color} />}
+          />
         </View>
 
         {/* Week and month totals */}
         <View style={styles.statsRow}>
-          <View style={[stat.card, styles.statCard]}>
-            <Text style={stat.label}>Esta semana</Text>
-            <Text style={stat.value}>{thisWeekHours}h</Text>
+          <View style={styles.statCard}>
+            <Text style={styles.statLabel}>Esta semana</Text>
+            <Text style={styles.statValue}>{thisWeekHours}h</Text>
           </View>
-          <View style={[stat.card, styles.statCard]}>
-            <Text style={stat.label}>Este mes</Text>
-            <Text style={stat.value}>{thisMonthHours}h</Text>
+          <View style={styles.statCard}>
+            <Text style={styles.statLabel}>Este mes</Text>
+            <Text style={styles.statValue}>{thisMonthHours}h</Text>
           </View>
         </View>
 
-        {/* Warning */}
-        <View style={styles.warningCard}>
-          <AlertTriangle size={22} color={colors.warning} />
-          <View style={styles.warningBody}>
-            <Text style={styles.warningTitle}>
-              ⚠️ Verificación Facial Obligatoria
-            </Text>
-            <Text style={styles.warningText}>
-              Todas las acciones de entrada y salida requieren verificación facial.
-            </Text>
-          </View>
+        {/* Recent records */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Últimos registros</Text>
+          <Pressable onPress={onNavigateToHistory} accessibilityRole="link" hitSlop={10}>
+            <Text style={styles.link}>Ver historial</Text>
+          </Pressable>
         </View>
-      </ScrollView>
-    </View>
+
+        {recent.length === 0 ? (
+          <Text style={styles.empty}>Aún no tienes registros</Text>
+        ) : (
+          <View style={styles.recentList}>
+            {recent.map((att) => (
+              <AttendanceRow key={att.id} attendance={att} />
+            ))}
+          </View>
+        )}
+      </View>
+    </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    ...screen,
+    flex: 1,
+    backgroundColor: colors.background,
   },
   scrollContent: {
-    padding: spacing.lg,
-    gap: spacing.lg,
-    paddingBottom: spacing.xxl,
-  },
-  clockCard: {
-    ...card,
-    alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.xl,
-  },
-  clockTime: {
-    fontSize: 52,
-    fontWeight: '800',
-    color: colors.text,
-    letterSpacing: -1,
-    fontVariant: ['tabular-nums'],
-  },
-  clockDate: {
-    marginTop: spacing.xs,
-    fontSize: 15,
-    color: colors.textMuted,
-    textTransform: 'capitalize',
-  },
-  infoRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginTop: spacing.xl,
-    alignSelf: 'stretch',
-  },
-  infoChip: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-  },
-  infoLabel: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  infoValue: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.primaryDark,
+    paddingBottom: 32,
   },
   statusCard: {
-    ...card,
-    padding: spacing.lg,
-  },
-  statusHeader: {
+    marginTop: -44,
+    marginHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderRadius: 20,
+    paddingVertical: 18,
+    paddingHorizontal: 20,
+    ...shadows.lg,
+  },
+  statusText: {
+    flex: 1,
+  },
+  statusLabel: {
+    fontSize: 13,
+    color: colors.textMuted,
+  },
+  statusLine: {
+    marginTop: 2,
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  body: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    gap: 16,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  statCard: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderRadius: 18,
+    padding: 16,
+    ...shadows.sm,
+  },
+  statLabel: {
+    fontSize: 13,
+    color: colors.textMuted,
+  },
+  statValue: {
+    marginTop: 4,
+    fontSize: 26,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
   },
   sectionTitle: {
     fontSize: 16,
     fontWeight: '700',
     color: colors.text,
   },
-  statusCaption: {
-    marginTop: spacing.sm,
+  link: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  recentList: {
+    gap: 10,
+  },
+  empty: {
     fontSize: 14,
     color: colors.textMuted,
-  },
-  statusHint: {
-    marginTop: spacing.xs,
-    fontSize: 13,
-    color: colors.textMuted,
-  },
-  actionButtons: {
-    gap: spacing.lg,
-  },
-  historyRow: {
-    ...card,
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  historyIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primarySoft,
-  },
-  historyBody: {
-    flex: 1,
-  },
-  historyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  historySubtitle: {
-    fontSize: 13,
-    color: colors.textMuted,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: spacing.lg,
-  },
-  statCard: {
-    flex: 1,
-  },
-  warningCard: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    backgroundColor: colors.warningSoft,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-  },
-  warningBody: {
-    flex: 1,
-  },
-  warningTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.warning,
-    marginBottom: spacing.xs,
-  },
-  warningText: {
-    fontSize: 13,
-    color: colors.warning,
   },
 });
 

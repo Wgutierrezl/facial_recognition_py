@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import EmployeeHistory from '@/components/EmployeeHistory';
 import { useAttendanceContext } from '@/components/context/AttendanceContext';
 
@@ -13,7 +13,7 @@ const user = {
   place: { id: 1, name: 'Home Office' },
 } as any;
 
-it('shows the place where each attendance was marked', () => {
+function renderHistory(onBack = jest.fn()) {
   (useAttendanceContext as jest.Mock).mockReturnValue({
     attendances: [
       {
@@ -28,9 +28,28 @@ it('shows the place where each attendance was marked', () => {
       },
     ],
   });
+  render(<EmployeeHistory user={user} onBack={onBack} />);
+  return onBack;
+}
 
-  render(<EmployeeHistory user={user} onBack={jest.fn()} />);
+it('shows the place where each attendance was marked', () => {
+  renderHistory();
 
   expect(screen.getByText('Branch North')).toBeTruthy();
-  expect(screen.getByText('08:00:00')).toBeTruthy();
+  expect(screen.getByText('08:00 – 17:00')).toBeTruthy();
+});
+
+it('shows each record with its date tile and hours badge', () => {
+  renderHistory();
+
+  expect(screen.getByText('21')).toBeTruthy();
+  expect(screen.getByText('DIC')).toBeTruthy();
+  expect(screen.getByText('9,0 h')).toBeTruthy();
+});
+
+it('goes back from the header button', () => {
+  const onBack = renderHistory();
+
+  fireEvent.press(screen.getByLabelText('Volver al inicio'));
+  expect(onBack).toHaveBeenCalledTimes(1);
 });

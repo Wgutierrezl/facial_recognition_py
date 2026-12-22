@@ -33,3 +33,12 @@ it('cancels without picking a place', () => {
   fireEvent.press(screen.getByText('Cancelar'));
   expect(onCancel).toHaveBeenCalledTimes(1);
 });
+
+it('goes back from the header button', () => {
+  const onCancel = jest.fn();
+  render(<SiteSelection onSelectSite={jest.fn()} onCancel={onCancel} />);
+
+  expect(screen.getByText('Selecciona tu sede')).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('Volver'));
+  expect(onCancel).toHaveBeenCalledTimes(1);
+});
