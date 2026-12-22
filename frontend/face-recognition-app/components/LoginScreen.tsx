@@ -71,7 +71,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister
         {/* Header */}
         <View style={styles.headerSection}>
           <View style={styles.iconContainer}>
-            <LogIn size={40} color={colors.blue600} />
+            <LogIn size={40} color={colors.white} />
           </View>
           <Text style={styles.headerTitle}>Control de Asistencia</Text>
           <Text style={styles.headerSubtitle}>Ingresa para registrar tu asistencia</Text>
@@ -129,7 +129,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onNavigateToRegister
                 onPress={handleFacialLogin}
                 style={styles.facialButton}
               >
-                <Scan size={20} color={colors.blue600} />
+                <Scan size={20} color={colors.primary} />
                 <Text style={styles.facialButtonText}>Reconocimiento Facial</Text>
               </TouchableOpacity>
 
