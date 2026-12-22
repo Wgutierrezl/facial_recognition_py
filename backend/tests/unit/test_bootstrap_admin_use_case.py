@@ -1,11 +1,16 @@
 import pytest
 
-from app.application.dto import BootstrapAdminCommand
+from app.application.dto import BootstrapAdminCommand, StoredPhoto
 from app.application.use_cases.bootstrap import BootstrapAdmin
 from app.application.use_cases.users import RegisterUser
 from app.domain.entities import Role
 from app.domain.errors import EmailAlreadyRegisteredError
-from tests.fakes import FakeFaceRecognizer, FakePasswordHasher, InMemoryUserRepository
+from tests.fakes import (
+    FakeFaceRecognizer,
+    FakePasswordHasher,
+    InMemoryPhotoStorage,
+    InMemoryUserRepository,
+)
 
 
 @pytest.fixture
@@ -14,8 +19,13 @@ def users():
 
 
 @pytest.fixture
-def bootstrap(users):
-    register = RegisterUser(users, users.roles, FakeFaceRecognizer(), FakePasswordHasher())
+def photos():
+    return InMemoryPhotoStorage()
+
+
+@pytest.fixture
+def bootstrap(users, photos):
+    register = RegisterUser(users, users.roles, FakeFaceRecognizer(), FakePasswordHasher(), photos)
     return BootstrapAdmin(users.roles, users.areas, users.places, register)
 
 
@@ -68,3 +78,9 @@ def test_bootstrap_with_a_registered_email_creates_no_user(bootstrap, users):
         bootstrap.execute(command(image=b"other-face"))
 
     assert len(users.list()) == 1
+
+
+def test_bootstrap_admin_stores_the_admin_photo(bootstrap, photos):
+    admin = bootstrap.execute(command())
+
+    assert photos.get(admin.user_id) == StoredPhoto(image=b"root-face", content_type="image/jpeg")

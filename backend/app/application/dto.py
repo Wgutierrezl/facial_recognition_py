@@ -7,6 +7,9 @@ from datetime import date, time
 
 from app.domain.rules import EMPLOYEE_ROLE
 
+# Media type stored with a registration photo when the upload does not say.
+DEFAULT_PHOTO_CONTENT_TYPE = "image/jpeg"
+
 
 @dataclass(frozen=True)
 class RegisterUserCommand:
@@ -18,6 +21,15 @@ class RegisterUserCommand:
     image: bytes
     extra_images: tuple[bytes, ...] = ()
     role_name: str = EMPLOYEE_ROLE
+    image_content_type: str = DEFAULT_PHOTO_CONTENT_TYPE
+
+
+@dataclass(frozen=True)
+class StoredPhoto:
+    """A user's registration photo, as uploaded."""
+
+    image: bytes
+    content_type: str
 
 
 @dataclass(frozen=True)

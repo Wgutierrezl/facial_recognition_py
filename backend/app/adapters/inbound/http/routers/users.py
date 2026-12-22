@@ -1,6 +1,6 @@
 """Users router: the signed-in user's profile and user administration."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 
 from app.adapters.inbound.http.dependencies import get_current_user, require_roles, use_case
 from app.adapters.inbound.http.errors import (
@@ -9,16 +9,18 @@ from app.adapters.inbound.http.errors import (
     error_responses,
 )
 from app.adapters.inbound.http.schemas import RoleUpdate, UserResponse
-from app.application.use_cases.users import ChangeUserRole, UserQueries
+from app.application.use_cases.users import ChangeUserRole, GetUserPhoto, UserQueries
 from app.domain.errors import (
     AdminDemotionNotAllowedError,
     LastAdminRoleError,
     RoleNotFoundError,
     UserNotFoundError,
+    UserPhotoNotFoundError,
 )
 
 provide_user_queries = use_case("user_queries")
 provide_change_user_role = use_case("change_user_role")
+provide_get_user_photo = use_case("get_user_photo")
 
 ADMIN_ONLY = [Depends(require_roles("admin"))]
 
@@ -66,6 +68,32 @@ def get_my_profile(
 def get_user(user_id: str, users: UserQueries = Depends(provide_user_queries)):
     """Admin only. One user by `user_id`, with role, area and place."""
     return users.get(user_id)
+
+
+@router.get(
+    "/{user_id}/photo",
+    response_class=Response,
+    dependencies=ADMIN_ONLY,
+    summary="Get a user's photo",
+    responses={
+        200: {
+            "description": "The photo, with the media type it was uploaded with.",
+            "content": {"image/*": {"schema": {"type": "string", "format": "binary"}}},
+        },
+        **ADMIN_RESPONSES,
+        **error_responses(UserPhotoNotFoundError),
+    },
+)
+def get_user_photo(user_id: str, get_photo: GetUserPhoto = Depends(provide_get_user_photo)):
+    """Admin only. The face photo the user registered with (`file` of
+    `POST /api/auth/register`). Users registered before photos were kept have none
+    and get `404`. Send the token in the `Authorization` header."""
+    photo = get_photo.execute(user_id)
+    return Response(
+        content=photo.image,
+        media_type=photo.content_type,
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"},
+    )
 
 
 @router.patch(

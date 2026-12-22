@@ -64,6 +64,21 @@ class Settings(BaseSettings):
     )
     opencv_cosine_threshold: float = 0.363
 
+    # Registration photos. PHOTO_STORAGE selects the PhotoStorage adapter:
+    # "local" keeps files in PHOTO_STORAGE_DIR; "s3" uses an S3-compatible bucket
+    # (AWS S3, Cloudflare R2, Supabase Storage, Backblaze B2) with credentials
+    # from boto3's standard chain. S3_ENDPOINT_URL is empty for AWS itself.
+    photo_storage: Literal["local", "s3"] = "local"
+    photo_storage_dir: Path = BACKEND_DIR / "data" / "photos"
+    s3_bucket: str | None = None
+    s3_endpoint_url: str | None = None
+    s3_region: str | None = None
+
+    @field_validator("s3_endpoint_url", "s3_region", mode="before")
+    @classmethod
+    def _empty_means_unset(cls, value: object) -> object:
+        return None if value == "" else value
+
     # Comma-separated list. Empty means "*" in development and no origins elsewhere.
     cors_origins: str = ""
 

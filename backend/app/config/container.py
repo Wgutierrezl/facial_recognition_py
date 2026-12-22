@@ -27,11 +27,14 @@ from app.adapters.outbound.sqlalchemy.repositories import (
     SqlAlchemyRoleRepository,
     SqlAlchemyUserRepository,
 )
+from app.adapters.outbound.storage.local import LocalPhotoStorage
+from app.adapters.outbound.storage.s3 import S3PhotoStorage
 from app.adapters.outbound.system.clock import SystemClock
 from app.application.ports import (
     Clock,
     FaceRecognizer,
     PasswordHasher,
+    PhotoStorage,
     ReportExporter,
     TokenService,
 )
@@ -46,6 +49,7 @@ from app.application.use_cases.catalog import AreaUseCases, PlaceUseCases, RoleU
 from app.application.use_cases.face_gallery import ResetFaceGallery
 from app.application.use_cases.users import (
     ChangeUserRole,
+    GetUserPhoto,
     LoginByFace,
     LoginManually,
     RegisterUser,
@@ -116,6 +120,18 @@ def build_face_recognizer(
     )
 
 
+def build_photo_storage(settings: Settings) -> PhotoStorage:
+    if settings.photo_storage == "s3":
+        if not settings.s3_bucket:
+            raise ValueError("S3_BUCKET environment variable is not set (PHOTO_STORAGE=s3)")
+        return S3PhotoStorage(
+            settings.s3_bucket,
+            endpoint_url=settings.s3_endpoint_url,
+            region_name=settings.s3_region,
+        )
+    return LocalPhotoStorage(settings.photo_storage_dir)
+
+
 class Container:
     def __init__(
         self,
@@ -127,6 +143,7 @@ class Container:
         password_hasher: PasswordHasher | None = None,
         token_service: TokenService | None = None,
         report_exporter: ReportExporter | None = None,
+        photo_storage: PhotoStorage | None = None,
     ):
         self.settings = settings
         self.engine = engine or build_engine(settings)
@@ -142,6 +159,7 @@ class Container:
             expire_minutes=settings.jwt_expire_minutes,
         )
         self.report_exporter = report_exporter or ExcelReportExporter()
+        self.photo_storage = photo_storage or build_photo_storage(settings)
 
     def init_database(self) -> None:
         """Create missing tables (there are no migrations yet)."""
@@ -164,6 +182,7 @@ class Container:
             SqlAlchemyRoleRepository(session),
             self.face_recognizer,
             self.password_hasher,
+            self.photo_storage,
         )
 
     def bootstrap_admin(self, session: Session) -> BootstrapAdmin:
@@ -195,6 +214,9 @@ class Container:
 
     def user_queries(self, session: Session) -> UserQueries:
         return UserQueries(SqlAlchemyUserRepository(session))
+
+    def get_user_photo(self, session: Session) -> GetUserPhoto:
+        return GetUserPhoto(self.photo_storage)
 
     def register_entrance(self, session: Session) -> RegisterEntrance:
         return RegisterEntrance(

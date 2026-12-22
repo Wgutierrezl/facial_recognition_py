@@ -43,12 +43,13 @@ Swagger documents every operation with examples and its error responses, so it i
 
 | Method | Path | Auth | Body or query | Success |
 |---|---|---|---|---|
-| `POST` | `/api/auth/register` | No | multipart: `name`, `email`, `password`, `area_id`, `place_id`, `file`, optional `extra_files` (up to 2, `opencv` provider only). New users are always `employee`. | `201` `UserResponse` |
+| `POST` | `/api/auth/register` | No | multipart: `name`, `email`, `password`, `area_id`, `place_id`, `file`, optional `extra_files` (up to 2, `opencv` provider only). New users are always `employee`. `file` is also kept as the user's photo (see [Photo storage](#photo-storage)). | `201` `UserResponse` |
 | `POST` | `/api/auth/login` | No | JSON: `{ email, password }` | `200` `SessionResponse` |
 | `POST` | `/api/auth/login/face` | No | multipart: `image` | `200` `SessionResponse` |
 | `GET` | `/api/users` | JWT · admin | — | `200` `UserResponse[]` |
 | `GET` | `/api/users/me` | JWT | — | `200` `UserResponse` |
 | `GET` | `/api/users/{user_id}` | JWT · admin | — | `200` `UserResponse` |
+| `GET` | `/api/users/{user_id}/photo` | JWT · admin | — | `200` raw image bytes, `Content-Type` as uploaded (an `image/*` type, else `image/jpeg`). `404 User photo not found` when the user has none. |
 | `PATCH` | `/api/users/{user_id}/role` | JWT · admin | JSON: `{ role_id }` | `200` `UserResponse`. Admins cannot change another admin's role (see *Changing an admin's role*); the new role applies from the user's next login. |
 | `POST` | `/api/attendance/check-in` | JWT | multipart: `place_id`, `image` | `201` `AttendanceResponse` |
 | `POST` | `/api/attendance/check-out` | JWT | multipart: `image` | `200` `AttendanceResponse` |
@@ -72,7 +73,7 @@ Every error body is `{ "detail": "<message>" }`. Lists never fail when empty: th
 | `400` | A business rule is broken | `You already checked in today at 08:01:12` |
 | `401` | No token, bad token, wrong password, or unknown face at login | `Not authenticated`, `Invalid email or password`, `Face not recognized` |
 | `403` | The token's role is not allowed | `You don't have permission to perform this action` |
-| `404` | The user, role, area, place or record does not exist | `User not found`, `You have not checked in today` |
+| `404` | The user, role, area, place or record does not exist | `User not found`, `User photo not found`, `You have not checked in today` |
 | `409` | It already exists | `A user with this email already exists`, `An item named 'Sales' already exists` |
 | `422` | Invalid input, or no face in the photo | `No face detected in the image` |
 | `503` | The face provider is not configured (the reason goes to the server log) | `Face recognition is not available` |
@@ -104,6 +105,11 @@ The status of each domain error comes from its base class in `app/domain/errors.
 | `OPENCV_DETECTOR_MODEL_PATH` | No | `backend/models/face_detection_yunet_2023mar.onnx` | YuNet face detector model (`FACE_PROVIDER=opencv`). |
 | `OPENCV_RECOGNIZER_MODEL_PATH` | No | `backend/models/face_recognition_sface_2021dec.onnx` | SFace face embedding model (`FACE_PROVIDER=opencv`). |
 | `OPENCV_COSINE_THRESHOLD` | No | `0.363` | Minimum cosine similarity for a match (SFace recommended value). Higher is stricter. |
+| `PHOTO_STORAGE` | No | `local` | Where registration photos live: `local` (a directory) or `s3` (an S3-compatible bucket). See [Photo storage](#photo-storage). |
+| `PHOTO_STORAGE_DIR` | No | `backend/data/photos` | Photo directory with `PHOTO_STORAGE=local`. |
+| `S3_BUCKET` | With `PHOTO_STORAGE=s3` | — | Bucket name. The app does not start without it when `PHOTO_STORAGE=s3`. |
+| `S3_ENDPOINT_URL` | No | AWS S3 | Endpoint of an S3-compatible provider (Cloudflare R2, Supabase Storage, Backblaze B2, MinIO). Empty for AWS S3. |
+| `S3_REGION` | No | boto3 default chain | Bucket region (`auto` for R2). |
 | `CORS_ORIGINS` | No | `*` in development, none elsewhere | Comma-separated list of allowed origins. |
 
 `backend/.env` is loaded automatically (also exported to the process so boto3 sees AWS credentials).
@@ -134,6 +140,19 @@ FACE_PROVIDER=opencv uvicorn app.main:app --reload
 If a model file is missing, face endpoints fail with a message naming the missing path. In Docker, mount the folder: `-v "$PWD/models:/app/models"` (the default paths resolve to `/app/models/...`).
 
 Faces indexed by one provider are not visible to the other: switching providers means registering faces again (`users.face_id` stores the provider's id).
+
+---
+
+## Photo storage
+
+`POST /api/auth/register` keeps the main photo (`file`, not `extra_files`) through the `PhotoStorage` port; admins read it with `GET /api/users/{user_id}/photo`. Photos never go to the database. `PHOTO_STORAGE` picks the adapter:
+
+| Value | Where photos live | Needs |
+|---|---|---|
+| `local` (default) | `PHOTO_STORAGE_DIR`: one file per user id plus a `<user_id>.content-type` sidecar | Nothing (`backend/data/` is git-ignored) |
+| `s3` | Object `user-photos/<user_id>` in `S3_BUCKET`, with its `ContentType` | `S3_BUCKET`; credentials from boto3's chain (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, profile or IAM role) |
+
+For an S3-compatible provider set `S3_ENDPOINT_URL` (and `S3_REGION` when the provider needs one) and put that provider's access keys in `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. Keep the bucket private: the API serves photos to admins only. Users registered before this feature have no photo (`404`).
 
 ---
 

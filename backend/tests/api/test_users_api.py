@@ -292,6 +292,90 @@ def test_admin_gets_unknown_user_by_id_fails(client, catalog):
     assert response.json() == {"detail": "User not found"}
 
 
+# --- GET /api/users/{user_id}/photo ---------------------------------------
+
+
+def test_admin_gets_the_registration_photo_of_a_user(client, catalog):
+    admin = create_logged_user(client, catalog, "root", admin=True)
+    alice = create_logged_user(client, catalog, "alice")
+
+    response = client.get(f"/api/users/{alice.user_id}/photo", headers=admin.headers)
+
+    assert response.status_code == 200
+    assert response.content == b"alice-face"
+    assert response.headers["content-type"] == "image/jpeg"
+
+
+def test_user_photo_keeps_the_uploaded_content_type_and_not_the_extra_photos(client, catalog):
+    admin = create_logged_user(client, catalog, "root", admin=True)
+    registered = client.post(
+        "/api/auth/register",
+        data={
+            "name": "alice",
+            "email": "alice@example.com",
+            "password": PASSWORD,
+            "area_id": str(catalog.area_id),
+            "place_id": str(catalog.place_id),
+        },
+        files=[
+            ("file", ("face.png", b"alice-main", "image/png")),
+            ("extra_files", ("extra.jpg", b"alice-extra", "image/jpeg")),
+        ],
+    )
+    assert registered.status_code == 201
+
+    response = client.get(f"/api/users/{registered.json()['user_id']}/photo", headers=admin.headers)
+
+    assert response.status_code == 200
+    assert response.content == b"alice-main"
+    assert response.headers["content-type"] == "image/png"
+
+
+def test_user_photo_with_a_non_image_upload_type_is_served_as_jpeg(client, catalog):
+    admin = create_logged_user(client, catalog, "root", admin=True)
+    registered = client.post(
+        "/api/auth/register",
+        data={
+            "name": "alice",
+            "email": "alice@example.com",
+            "password": PASSWORD,
+            "area_id": str(catalog.area_id),
+            "place_id": str(catalog.place_id),
+        },
+        files=[("file", ("face.html", b"alice-main", "text/html"))],
+    )
+    assert registered.status_code == 201
+
+    response = client.get(f"/api/users/{registered.json()['user_id']}/photo", headers=admin.headers)
+
+    assert response.headers["content-type"] == "image/jpeg"
+    assert response.headers["x-content-type-options"] == "nosniff"
+
+
+def test_employee_cannot_get_a_user_photo(client, catalog):
+    alice = create_logged_user(client, catalog, "alice")
+
+    response = client.get(f"/api/users/{alice.user_id}/photo", headers=alice.headers)
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "You don't have permission to perform this action"}
+
+
+def test_user_photo_requires_a_token(client, catalog):
+    alice = create_logged_user(client, catalog, "alice")
+
+    response = client.get(f"/api/users/{alice.user_id}/photo")
+
+    assert response.status_code == 401
+
+
+def test_photo_of_a_user_without_one_is_not_found(client):
+    response = client.get("/api/users/ghost/photo", headers=admin_headers())
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "User photo not found"}
+
+
 # --- PATCH /api/users/{user_id}/role --------------------------------------
 
 
@@ -382,3 +466,25 @@ def test_empty_user_list_is_an_empty_list(client):
 )
 def test_old_user_routes_no_longer_exist(client, method, path):
     assert getattr(client, method)(path).status_code in (401, 404, 405)
+
+
+@pytest.mark.parametrize("declared", ["image/svg+xml", "image/", "image/x-anything"])
+def test_user_photo_with_a_non_photo_image_type_is_served_as_jpeg(client, catalog, declared):
+    admin = create_logged_user(client, catalog, "root", admin=True)
+    registered = client.post(
+        "/api/auth/register",
+        data={
+            "name": "alice",
+            "email": "alice@example.com",
+            "password": PASSWORD,
+            "area_id": str(catalog.area_id),
+            "place_id": str(catalog.place_id),
+        },
+        files=[("file", ("face", b"alice-main", declared))],
+    )
+    assert registered.status_code == 201
+
+    response = client.get(f"/api/users/{registered.json()['user_id']}/photo", headers=admin.headers)
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/jpeg"

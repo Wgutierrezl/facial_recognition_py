@@ -1,8 +1,11 @@
+from dataclasses import replace
+
 import pytest
 
-from app.application.dto import RegisterUserCommand
+from app.application.dto import RegisterUserCommand, StoredPhoto
 from app.application.use_cases.users import (
     ChangeUserRole,
+    GetUserPhoto,
     LoginByFace,
     LoginManually,
     RegisterUser,
@@ -22,11 +25,13 @@ from app.domain.errors import (
     TooManyEnrollmentPhotosError,
     UnknownFaceError,
     UserNotFoundError,
+    UserPhotoNotFoundError,
 )
 from tests.fakes import (
     FakeFaceRecognizer,
     FakePasswordHasher,
     FakeTokenService,
+    InMemoryPhotoStorage,
     InMemoryUserRepository,
     seed_catalog,
 )
@@ -45,8 +50,13 @@ def faces():
 
 
 @pytest.fixture
-def register(users, faces):
-    return RegisterUser(users, users.roles, faces, FakePasswordHasher())
+def photos():
+    return InMemoryPhotoStorage()
+
+
+@pytest.fixture
+def register(users, faces, photos):
+    return RegisterUser(users, users.roles, faces, FakePasswordHasher(), photos)
 
 
 def command(name="alice", image=b"alice-face", email=None, extra_images=(), role_name=None):
@@ -76,6 +86,47 @@ def test_register_user_indexes_face_and_hashes_password(register, users, faces):
     assert faces.indexed_external_ids[0] != user.user_id  # opaque external id
 
 
+def test_register_user_stores_the_main_photo_with_its_content_type(register, photos):
+    user = register.execute(
+        replace(
+            command(extra_images=(b"alice-extra",)),
+            image_content_type="image/png",
+        )
+    )
+
+    stored = photos.get(user.user_id)
+    assert stored == StoredPhoto(image=b"alice-face", content_type="image/png")
+    assert list(photos.photos) == [user.user_id]  # extra images are not stored
+
+
+def test_register_user_stores_the_photo_as_jpeg_by_default(register, photos):
+    user = register.execute(command())
+
+    assert photos.get(user.user_id) == StoredPhoto(image=b"alice-face", content_type="image/jpeg")
+
+
+def test_rejected_registration_stores_no_photo(register, photos):
+    register.execute(command())
+
+    with pytest.raises(FaceAlreadyRegisteredError):
+        register.execute(command(name="bob"))
+
+    assert len(photos.photos) == 1
+
+
+def test_get_user_photo_returns_the_stored_photo(register, photos):
+    user = register.execute(command())
+
+    assert GetUserPhoto(photos).execute(user.user_id) == StoredPhoto(
+        image=b"alice-face", content_type="image/jpeg"
+    )
+
+
+def test_get_user_photo_without_a_stored_photo_fails(photos):
+    with pytest.raises(UserPhotoNotFoundError):
+        GetUserPhoto(photos).execute("ghost")
+
+
 def test_register_user_grants_the_role_named_in_the_command(register, users):
     users.roles.add(Role(id=None, name="admin"))
 
@@ -88,7 +139,7 @@ def test_register_user_grants_the_role_named_in_the_command(register, users):
 
 def test_register_user_without_the_role_in_the_catalog_touches_no_face(faces):
     users = InMemoryUserRepository()
-    register = RegisterUser(users, users.roles, faces, FakePasswordHasher())
+    register = RegisterUser(users, users.roles, faces, FakePasswordHasher(), InMemoryPhotoStorage())
 
     with pytest.raises(RoleNotFoundError):
         register.execute(command())
@@ -308,3 +359,17 @@ def test_keeping_an_admin_as_admin_is_allowed(register, change_role, admin_role)
     root = register.execute(command(name="root", image=b"root-face", role_name="admin"))
 
     assert change_role.execute(root.user_id, admin_role.id).role == admin_role
+
+
+class FailingPhotoStorage(InMemoryPhotoStorage):
+    def save(self, user_id: str, image: bytes, content_type: str) -> None:
+        raise OSError("bucket unavailable")
+
+
+def test_registration_whose_photo_cannot_be_stored_creates_no_user(users, faces):
+    register = RegisterUser(users, users.roles, faces, FakePasswordHasher(), FailingPhotoStorage())
+
+    with pytest.raises(OSError):
+        register.execute(command())
+
+    assert users.get_by_email(command().email) is None
