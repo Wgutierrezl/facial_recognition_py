@@ -27,6 +27,7 @@ app/
 │   └── container.py        # Composition root: wires adapters into use cases
 ├── main.py                 # ASGI entry point (uvicorn app.main:app)
 ├── bootstrap_admin.py      # CLI: create the first admin
+├── seed_demo.py            # CLI: demo data for development
 ├── reset_face_gallery.py   # CLI: delete every registered face
 └── set_user_role.py        # CLI: change a user's role, including demoting an admin
 ```
@@ -43,12 +44,13 @@ Swagger documents every operation with examples and its error responses, so it i
 
 | Method | Path | Auth | Body or query | Success |
 |---|---|---|---|---|
-| `POST` | `/api/auth/register` | No | multipart: `name`, `email`, `password`, `area_id`, `place_id`, `file`, optional `extra_files` (up to 2, `opencv` provider only). New users are always `employee`. | `201` `UserResponse` |
+| `POST` | `/api/auth/register` | No | multipart: `name`, `email`, `password`, `area_id`, `place_id`, `file`, optional `extra_files` (up to 2, `opencv` provider only). New users are always `employee`. `file` is also kept as the user's photo (see [Photo storage](#photo-storage)). | `201` `UserResponse` |
 | `POST` | `/api/auth/login` | No | JSON: `{ email, password }` | `200` `SessionResponse` |
 | `POST` | `/api/auth/login/face` | No | multipart: `image` | `200` `SessionResponse` |
 | `GET` | `/api/users` | JWT · admin | — | `200` `UserResponse[]` |
 | `GET` | `/api/users/me` | JWT | — | `200` `UserResponse` |
 | `GET` | `/api/users/{user_id}` | JWT · admin | — | `200` `UserResponse` |
+| `GET` | `/api/users/{user_id}/photo` | JWT · admin | — | `200` raw image bytes, `Content-Type` as uploaded (an `image/*` type, else `image/jpeg`). `404 User photo not found` when the user has none. |
 | `PATCH` | `/api/users/{user_id}/role` | JWT · admin | JSON: `{ role_id }` | `200` `UserResponse`. Admins cannot change another admin's role (see *Changing an admin's role*); the new role applies from the user's next login. |
 | `POST` | `/api/attendance/check-in` | JWT | multipart: `place_id`, `image` | `201` `AttendanceResponse` |
 | `POST` | `/api/attendance/check-out` | JWT | multipart: `image` | `200` `AttendanceResponse` |
@@ -59,6 +61,8 @@ Swagger documents every operation with examples and its error responses, so it i
 | `GET` / `POST` | `/api/roles` | GET no · POST JWT · admin | JSON: `{ name }` | `200` `RoleResponse[]` / `201` `RoleResponse` |
 | `GET` / `POST` | `/api/areas` | GET no · POST JWT · admin | JSON: `{ name }` | `200` `AreaResponse[]` / `201` `AreaResponse` |
 | `GET` / `POST` | `/api/places` | GET no · POST JWT · admin | JSON: `{ name, latitude, longitude, radius_meters }` | `200` `PlaceResponse[]` / `201` `PlaceResponse` |
+| `GET` | `/api/settings` | JWT | — | `200` `{ "time_format": "24h" }` (organization-wide; `24h` until an admin changes it) |
+| `PUT` | `/api/settings` | JWT · admin | JSON: `{ time_format }`, `"12h"` or `"24h"` | `200` the saved settings, same shape as `GET`. Any other value: `422`. Stored in the `app_settings` table (created on startup). |
 | `GET` | `/health` | No | — | `200` `{ "status": "ok" }` |
 
 `SessionResponse` is `{ user_id, name, role, token }`. Send the token as `Authorization: Bearer <token>`.
@@ -72,7 +76,7 @@ Every error body is `{ "detail": "<message>" }`. Lists never fail when empty: th
 | `400` | A business rule is broken | `You already checked in today at 08:01:12` |
 | `401` | No token, bad token, wrong password, or unknown face at login | `Not authenticated`, `Invalid email or password`, `Face not recognized` |
 | `403` | The token's role is not allowed | `You don't have permission to perform this action` |
-| `404` | The user, role, area, place or record does not exist | `User not found`, `You have not checked in today` |
+| `404` | The user, role, area, place or record does not exist | `User not found`, `User photo not found`, `You have not checked in today` |
 | `409` | It already exists | `A user with this email already exists`, `An item named 'Sales' already exists` |
 | `422` | Invalid input, or no face in the photo | `No face detected in the image` |
 | `503` | The face provider is not configured (the reason goes to the server log) | `Face recognition is not available` |
@@ -104,6 +108,11 @@ The status of each domain error comes from its base class in `app/domain/errors.
 | `OPENCV_DETECTOR_MODEL_PATH` | No | `backend/models/face_detection_yunet_2023mar.onnx` | YuNet face detector model (`FACE_PROVIDER=opencv`). |
 | `OPENCV_RECOGNIZER_MODEL_PATH` | No | `backend/models/face_recognition_sface_2021dec.onnx` | SFace face embedding model (`FACE_PROVIDER=opencv`). |
 | `OPENCV_COSINE_THRESHOLD` | No | `0.363` | Minimum cosine similarity for a match (SFace recommended value). Higher is stricter. |
+| `PHOTO_STORAGE` | No | `local` | Where registration photos live: `local` (a directory) or `s3` (an S3-compatible bucket). See [Photo storage](#photo-storage). |
+| `PHOTO_STORAGE_DIR` | No | `backend/data/photos` | Photo directory with `PHOTO_STORAGE=local`. |
+| `S3_BUCKET` | With `PHOTO_STORAGE=s3` | — | Bucket name. The app does not start without it when `PHOTO_STORAGE=s3`. |
+| `S3_ENDPOINT_URL` | No | AWS S3 | Endpoint of an S3-compatible provider (Cloudflare R2, Supabase Storage, Backblaze B2, MinIO). Empty for AWS S3. |
+| `S3_REGION` | No | boto3 default chain | Bucket region (`auto` for R2). |
 | `CORS_ORIGINS` | No | `*` in development, none elsewhere | Comma-separated list of allowed origins. |
 
 `backend/.env` is loaded automatically (also exported to the process so boto3 sees AWS credentials).
@@ -137,6 +146,19 @@ Faces indexed by one provider are not visible to the other: switching providers 
 
 ---
 
+## Photo storage
+
+`POST /api/auth/register` keeps the main photo (`file`, not `extra_files`) through the `PhotoStorage` port; admins read it with `GET /api/users/{user_id}/photo`. Photos never go to the database. `PHOTO_STORAGE` picks the adapter:
+
+| Value | Where photos live | Needs |
+|---|---|---|
+| `local` (default) | `PHOTO_STORAGE_DIR`: one file per user id plus a `<user_id>.content-type` sidecar | Nothing (`backend/data/` is git-ignored) |
+| `s3` | Object `user-photos/<user_id>` in `S3_BUCKET`, with its `ContentType` | `S3_BUCKET`; credentials from boto3's chain (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, profile or IAM role) |
+
+For an S3-compatible provider set `S3_ENDPOINT_URL` (and `S3_REGION` when the provider needs one) and put that provider's access keys in `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. Keep the bucket private: the API serves photos to admins only. Users registered before this feature have no photo (`404`).
+
+---
+
 ## Run locally
 
 Requires Python 3.11+ and the `venv` module (on Debian/Ubuntu: `sudo apt install python3-venv`). Use `python3`: Ubuntu has no `python` command, and without an active virtual environment `pip` refuses to install (`externally-managed-environment`).
@@ -165,6 +187,17 @@ python -m app.bootstrap_admin --name "Jane Admin" --email jane@example.com \
 ```
 
 The password comes from `BOOTSTRAP_ADMIN_PASSWORD` or is prompted for; it is never an argument, so it stays out of the shell history. Optional: `--area` (default `Administration`), `--place` (default `Main office`) and `--radius-meters` (default `100`). With Docker Compose, copy the photo into `backend/data/` (mounted at `/app/data`) and run `docker compose run --rm backend python -m app.bootstrap_admin --photo /app/data/jane.jpg ...`. Run `python -m app.bootstrap_admin --help` for every option.
+
+### Demo data
+
+To try the app without registering everyone by hand, fill a development database with demo data:
+
+```bash
+cd backend
+SEED_DEMO_PASSWORD=... python -m app.seed_demo
+```
+
+It adds 3 places, 4 areas, 8 employees (emails ending in `@demo.local`, all with that password) and their attendance for the last 2 working weeks, plus open shifts today. Running it again adds nothing. Demo employees have no face in the gallery and no photo: they log in with the password, and the admin sees their initials. It only runs with `ENVIRONMENT=development`.
 
 ### Changing an admin's role
 

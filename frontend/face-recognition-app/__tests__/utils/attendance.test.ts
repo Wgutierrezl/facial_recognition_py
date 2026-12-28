@@ -1,5 +1,8 @@
 import {
   attendanceStats,
+  dateKey,
+  periodRange,
+  todayStats,
   filterAttendances,
   filterHistory,
   sortByDateDesc,
@@ -56,6 +59,16 @@ describe('filterAttendances', () => {
     expect(ids(filterAttendances(list, {}))).toEqual([3, 2, 1]);
   });
 
+  it('puts the latest entry first within the same day', () => {
+    const sameDay = [
+      { ...attendance(1, '2026-12-20', 8), entry_time: '07:30:00' },
+      { ...attendance(2, '2026-12-20', 8), entry_time: '09:15:00' },
+      attendance(3, '2026-12-01', 8),
+    ];
+
+    expect(ids(filterAttendances(sameDay, {}))).toEqual([2, 1, 3]);
+  });
+
   it('filters by place, area and employee', () => {
     expect(ids(filterAttendances(list, { placeId: 2 }))).toEqual([3, 2]);
     expect(ids(filterAttendances(list, { areaId: 1 }))).toEqual([2, 1]);
@@ -106,5 +119,36 @@ describe('attendanceStats', () => {
       thisMonthHours: '15.8',
       totalRecords: 4,
     });
+  });
+});
+
+describe('dateKey', () => {
+  it('formats the local calendar day as YYYY-MM-DD', () => {
+    expect(dateKey(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
+  });
+});
+
+describe('periodRange', () => {
+  it('covers only today for "today"', () => {
+    expect(periodRange('today', now)).toEqual({ startDate: '2026-12-23', endDate: '2026-12-23' });
+  });
+
+  it('covers Sunday to Saturday for "week"', () => {
+    expect(periodRange('week', now)).toEqual({ startDate: '2026-12-20', endDate: '2026-12-26' });
+  });
+
+  it('covers the whole calendar month for "month"', () => {
+    expect(periodRange('month', now)).toEqual({ startDate: '2026-12-01', endDate: '2026-12-31' });
+  });
+});
+
+describe('todayStats', () => {
+  it('counts today attendances, the ones still open and today hours', () => {
+    const list = [
+      attendance(1, '2026-12-23', 4.5),
+      attendance(2, '2026-12-23', null),
+      attendance(3, '2026-12-22', 8),
+    ];
+    expect(todayStats(list, now)).toEqual({ attendances: 2, inShift: 1, hours: '4.5' });
   });
 });

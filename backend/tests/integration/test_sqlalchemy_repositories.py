@@ -14,10 +14,11 @@ from app.adapters.outbound.sqlalchemy.repositories import (
     SqlAlchemyAttendanceRepository,
     SqlAlchemyPlaceRepository,
     SqlAlchemyRoleRepository,
+    SqlAlchemySettingsRepository,
     SqlAlchemyUserRepository,
 )
 from app.application.dto import AttendanceFilter
-from app.domain.entities import Area, Attendance, Place, Role, User
+from app.domain.entities import Area, Attendance, OrganizationSettings, Place, Role, User
 from app.domain.errors import DuplicateNameError
 
 
@@ -84,10 +85,12 @@ def _attendance(user, place, day, exit_time=None):
 def test_schema_keeps_legacy_table_and_column_names(engine):
     inspector = inspect(engine)
 
-    # face_embeddings is the only addition: the OpenCV face recognizer's store.
+    # Additions: face_embeddings (the OpenCV face recognizer's store) and
+    # app_settings (organization-wide settings, key/value rows).
     assert set(inspector.get_table_names()) == {
-        "roles", "areas", "places", "users", "attendance", "face_embeddings",
+        "roles", "areas", "places", "users", "attendance", "face_embeddings", "app_settings",
     }
+    assert {c["name"] for c in inspector.get_columns("app_settings")} == {"key", "value"}
     assert {c["name"] for c in inspector.get_columns("users")} == {
         "user_id", "name", "email", "password_hash", "role_id", "area_id", "place_id", "face_id",
     }
@@ -199,3 +202,16 @@ def test_user_repository_updates_the_role(session, seeded):
     assert updated.role == admin
     assert users.get_by_id("id-alice").role == admin
     assert users.get_by_id("id-bob").role == seeded["role"]
+
+
+def test_settings_repository_returns_defaults_then_the_saved_settings(engine, session):
+    repository = SqlAlchemySettingsRepository(session)
+
+    assert "app_settings" in inspect(engine).get_table_names()
+    assert repository.get() == OrganizationSettings(time_format="24h")
+    assert repository.save(OrganizationSettings(time_format="12h")) == OrganizationSettings(
+        time_format="12h"
+    )
+    assert repository.get().time_format == "12h"
+    assert repository.save(OrganizationSettings(time_format="24h")).time_format == "24h"
+    assert SqlAlchemySettingsRepository(session).get().time_format == "24h"

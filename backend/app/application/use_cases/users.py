@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from app.application.dto import RegisterUserCommand, SessionInfo
+from app.application.dto import RegisterUserCommand, SessionInfo, StoredPhoto
 from app.application.ports import (
     FaceRecognizer,
     PasswordHasher,
+    PhotoStorage,
     RoleRepository,
     TokenService,
     UserRepository,
@@ -23,6 +24,7 @@ from app.domain.errors import (
     RoleNotFoundError,
     UnknownFaceError,
     UserNotFoundError,
+    UserPhotoNotFoundError,
 )
 from app.domain.rules import ADMIN_ROLE, ensure_enrollment_photo_limit
 
@@ -43,11 +45,13 @@ class RegisterUser:
         roles: RoleRepository,
         faces: FaceRecognizer,
         hasher: PasswordHasher,
+        photos: PhotoStorage,
     ):
         self._users = users
         self._roles = roles
         self._faces = faces
         self._hasher = hasher
+        self._photos = photos
 
     def execute(self, command: RegisterUserCommand) -> User:
         if self._users.get_by_email(command.email):
@@ -64,6 +68,12 @@ class RegisterUser:
         if any(self._faces.search_face(image) for image in (command.image, *command.extra_images)):
             raise FaceAlreadyRegisteredError()
 
+        # The photo goes first: if storage fails, no face or user is left behind,
+        # and an orphan photo of a failed registration is harmless.
+        # Only the main photo is kept: it is the one shown to admins.
+        user_id = str(uuid4())
+        self._photos.save(user_id, command.image, command.image_content_type)
+
         self._faces.ensure_ready()
         face_id = self._faces.index_face(
             command.image, external_id=str(uuid4()), extra_images=command.extra_images
@@ -71,7 +81,7 @@ class RegisterUser:
 
         return self._users.add(
             User(
-                user_id=str(uuid4()),
+                user_id=user_id,
                 name=command.name,
                 email=command.email,
                 password_hash=self._hasher.hash(command.password),
@@ -122,6 +132,17 @@ class UserQueries:
 
     def list(self) -> list[User]:
         return self._users.list()
+
+
+class GetUserPhoto:
+    def __init__(self, photos: PhotoStorage):
+        self._photos = photos
+
+    def execute(self, user_id: str) -> StoredPhoto:
+        photo = self._photos.get(user_id)
+        if photo is None:
+            raise UserPhotoNotFoundError()
+        return photo
 
 
 class ChangeUserRole:

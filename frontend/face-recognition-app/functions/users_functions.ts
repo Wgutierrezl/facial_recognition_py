@@ -31,8 +31,9 @@ export async function GetUserByFaceId(data: LogUser): Promise<SessionDTO | void>
         const response = await api.post<SessionDTO>('/auth/login/face', form, MULTIPART);
         return response.data;
     } catch (error: any) {
-        // 401: face not recognized, 422: no face detected in the image
-        console.error('Error getting user by face id:', toApiError(error, 'Error').message);
+        // 401: face not recognized, 422: no face detected in the image. A warning, not an
+        // error: the face scanner retries every 1.5 s, so a miss is expected.
+        console.warn('Error getting user by face id:', toApiError(error, 'Error').message);
     }
 }
 

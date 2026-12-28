@@ -7,18 +7,19 @@ import { header } from '@/styles/common';
 interface AppHeaderProps {
   name: string;
   subtitle: string;
-  avatarColor: string;
+  // Kept for callers; style A draws every avatar on the translucent header tint.
+  avatarColor?: string;
   onLogout: () => void;
   // Draws a bottom border under the bar.
   bordered?: boolean;
 }
 
 // Top bar of the dashboards: avatar with the user's initial, name, subtitle and logout.
-const AppHeader: React.FC<AppHeaderProps> = ({ name, subtitle, avatarColor, onLogout, bordered = false }) => (
+const AppHeader: React.FC<AppHeaderProps> = ({ name, subtitle, onLogout, bordered = false }) => (
   <View style={[header.bar, bordered && header.border]}>
     <View style={styles.content}>
       <View style={header.user}>
-        <View style={[header.avatar, { backgroundColor: avatarColor }]}>
+        <View style={header.avatar}>
           <Text style={header.avatarText}>{name.charAt(0)}</Text>
         </View>
         <View style={header.userInfo}>
@@ -27,7 +28,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ name, subtitle, avatarColor, onLo
         </View>
       </View>
       <TouchableOpacity onPress={onLogout} style={header.logoutButton} accessibilityLabel="Cerrar sesión">
-        <LogOut size={20} color={colors.gray700} />
+        <LogOut size={20} color={colors.white} />
       </TouchableOpacity>
     </View>
   </View>

@@ -87,3 +87,12 @@ class FaceEmbeddingModel(Base):
     external_id = Column(String(100), nullable=False)
     embedding = Column(LargeBinary, nullable=False)  # float32 vector, native byte order
     created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
+
+
+class AppSettingModel(Base):
+    """Organization-wide settings, one row per key (for example ``time_format``)."""
+
+    __tablename__ = "app_settings"
+
+    key = Column(String(100), primary_key=True)
+    value = Column(String(500), nullable=False)

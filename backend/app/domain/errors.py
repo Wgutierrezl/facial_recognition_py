@@ -75,6 +75,10 @@ class UserNotFoundError(NotFoundError):
     default_message = "User not found"
 
 
+class UserPhotoNotFoundError(NotFoundError):
+    default_message = "User photo not found"
+
+
 class RoleNotFoundError(NotFoundError):
     default_message = "Role not found"
 

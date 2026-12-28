@@ -6,8 +6,8 @@ from collections.abc import Sequence
 from datetime import date, datetime
 from typing import BinaryIO, Protocol
 
-from app.application.dto import AttendanceFilter, ReportRow
-from app.domain.entities import Area, Attendance, Place, Role, User
+from app.application.dto import AttendanceFilter, ReportRow, StoredPhoto
+from app.domain.entities import Area, Attendance, OrganizationSettings, Place, Role, User
 
 
 class RoleRepository(Protocol):
@@ -37,6 +37,23 @@ class UserRepository(Protocol):
     def get_by_face_id(self, face_id: str) -> User | None: ...
     def list(self) -> list[User]: ...
     def update_role(self, user_id: str, role_id: int) -> User: ...
+
+
+class SettingsRepository(Protocol):
+    """Organization-wide settings. ``get`` returns the defaults when nothing is stored."""
+
+    def get(self) -> OrganizationSettings: ...
+    def save(self, settings: OrganizationSettings) -> OrganizationSettings: ...
+
+
+class PhotoStorage(Protocol):
+    """The registration photo of each user (one per user), kept outside the
+    database: a local directory or an object storage bucket."""
+
+    def save(self, user_id: str, image: bytes, content_type: str) -> None:
+        """Store the photo, replacing the user's previous one."""
+
+    def get(self, user_id: str) -> StoredPhoto | None: ...
 
 
 class AttendanceRepository(Protocol):

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile, status
 from app.adapters.inbound.http.dependencies import use_case
 from app.adapters.inbound.http.errors import error_responses
 from app.adapters.inbound.http.schemas import LoginRequest, SessionResponse, UserResponse
-from app.application.dto import RegisterUserCommand, SessionInfo
+from app.application.dto import DEFAULT_PHOTO_CONTENT_TYPE, RegisterUserCommand, SessionInfo
 from app.application.use_cases.users import LoginByFace, LoginManually, RegisterUser
 from app.domain.errors import (
     EmailAlreadyRegisteredError,
@@ -36,6 +36,19 @@ def uploaded_bytes(parts: list[UploadFile | str] | None) -> tuple[bytes, ...]:
     """Contents of the non-empty uploaded files, skipping empty form parts."""
     contents = (part.file.read() for part in parts or () if not isinstance(part, str))
     return tuple(content for content in contents if content)
+
+
+PHOTO_CONTENT_TYPES = frozenset({"image/jpeg", "image/png", "image/webp", "image/heic"})
+
+
+def photo_content_type(upload: UploadFile) -> str:
+    """The upload's media type when it is a known photo type, otherwise image/jpeg.
+
+    The stored type is later served back as Content-Type, so only photo types are
+    kept: text/html or image/svg+xml, for example, are never echoed to the browser.
+    """
+    content_type = (upload.content_type or "").split(";")[0].strip().lower()
+    return content_type if content_type in PHOTO_CONTENT_TYPES else DEFAULT_PHOTO_CONTENT_TYPE
 
 
 @router.post(
@@ -72,7 +85,9 @@ def register(
     admin can promote them later with `PATCH /api/users/{user_id}/role`.
 
     The face in `file` is added to the face gallery so the user can log in and
-    check in by face. Each face can belong to one user only.
+    check in by face. Each face can belong to one user only. `file` is also kept
+    as the user's photo (admins read it with `GET /api/users/{user_id}/photo`);
+    `extra_files` are not kept.
     """
     return register_user.execute(
         RegisterUserCommand(
@@ -83,6 +98,7 @@ def register(
             place_id=place_id,
             image=file.file.read(),
             extra_images=uploaded_bytes(extra_files),
+            image_content_type=photo_content_type(file),
         )
     )
 

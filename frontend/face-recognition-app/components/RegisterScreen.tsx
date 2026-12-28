@@ -48,7 +48,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
 
           <View style={styles.headerSection}>
             <View style={styles.headerIcon}>
-              <UserPlus size={32} color={colors.blue600} />
+              <UserPlus size={32} color={colors.primary} />
             </View>
             <Text style={styles.headerTitle}>Registro de Empleado</Text>
             <Text style={styles.headerSubtitle}>
@@ -59,7 +59,7 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBack, onRegisterSucce
           {/* Mostrar loading mientras se cargan los datos */}
           {contextLoading ? (
             <View style={styles.loadingBox}>
-              <ActivityIndicator size="large" color={colors.blue600} />
+              <ActivityIndicator size="large" color={colors.primary} />
               <Text style={styles.loadingText}>
                 Cargando datos...
               </Text>

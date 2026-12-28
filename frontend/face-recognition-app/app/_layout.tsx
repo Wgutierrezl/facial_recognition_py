@@ -6,6 +6,7 @@ import 'react-native-reanimated';
 import { AuthProvider } from '@/components/context/AuthContext';
 import { AdminProvider } from '@/components/context/AdminContext';
 import { AttendanceProvider } from '@/components/context/AttendanceContext';
+import { SettingsProvider } from '@/components/context/SettingsContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function RootLayout() {
@@ -13,14 +14,16 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <AdminProvider>
-        <AttendanceProvider>
-          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-            <Stack screenOptions={{ headerShown: false }} />
-            <StatusBar style="auto" />
-          </ThemeProvider>
-        </AttendanceProvider>
-      </AdminProvider>
+      <SettingsProvider>
+        <AdminProvider>
+          <AttendanceProvider>
+            <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+              <Stack screenOptions={{ headerShown: false }} />
+              <StatusBar style="auto" />
+            </ThemeProvider>
+          </AttendanceProvider>
+        </AdminProvider>
+      </SettingsProvider>
     </AuthProvider>
   );
 }

@@ -38,6 +38,15 @@ export function inMonthOf(attendances: AttendanceResponse[], now: Date = new Dat
   });
 }
 
+// Newest work day first and, within a day, the latest entry first. Returns a new array.
+function sortByEntryDesc(attendances: AttendanceResponse[]): AttendanceResponse[] {
+  return [...attendances].sort(
+    (a, b) =>
+      new Date(b.work_date).getTime() - new Date(a.work_date).getTime() ||
+      String(b.entry_time ?? '').localeCompare(String(a.entry_time ?? ''))
+  );
+}
+
 // Admin panel filters; an empty filter keeps every attendance. Sorted newest first.
 export function filterAttendances(
   attendances: AttendanceResponse[],
@@ -61,7 +70,7 @@ export function filterAttendances(
     filtered = filtered.filter((att) => att.work_date.toString() <= endDate);
   }
 
-  return sortByDateDesc(filtered);
+  return sortByEntryDesc(filtered);
 }
 
 // Employee history range; a custom range applies only once both dates are set. Sorted newest first.
@@ -102,5 +111,48 @@ export function attendanceStats(attendances: AttendanceResponse[], now: Date = n
     thisWeekHours: sumHours(inWeekOf(attendances, now)).toFixed(1),
     thisMonthHours: sumHours(inMonthOf(attendances, now)).toFixed(1),
     totalRecords: attendances.length,
+  };
+}
+
+export type Period = 'today' | 'week' | 'month';
+
+// Local calendar day as `YYYY-MM-DD`, the format of `work_date`.
+export function dateKey(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+// Inclusive date range of a period chip: today, the week from Sunday, or the calendar month.
+export function periodRange(period: Period, now: Date = new Date()): { startDate: string; endDate: string } {
+  if (period === 'week') {
+    const start = weekStart(now);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    return { startDate: dateKey(start), endDate: dateKey(end) };
+  }
+  if (period === 'month') {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    return { startDate: dateKey(start), endDate: dateKey(end) };
+  }
+  const today = dateKey(now);
+  return { startDate: today, endDate: today };
+}
+
+export interface TodayStats {
+  attendances: number;
+  // Attendances of today without an exit yet.
+  inShift: number;
+  hours: string;
+}
+
+// Figures of today shown on the admin KPIs, with one decimal for the hours.
+export function todayStats(attendances: AttendanceResponse[], now: Date = new Date()): TodayStats {
+  const today = dateKey(now);
+  const ofToday = attendances.filter((att) => String(att.work_date).split('T')[0] === today);
+  return {
+    attendances: ofToday.length,
+    inShift: ofToday.filter((att) => !att.exit_time).length,
+    hours: sumHours(ofToday).toFixed(1),
   };
 }

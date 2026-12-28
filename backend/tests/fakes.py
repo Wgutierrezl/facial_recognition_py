@@ -8,8 +8,8 @@ from dataclasses import replace
 from datetime import date, datetime, timedelta
 from io import BytesIO
 
-from app.application.dto import AttendanceFilter, ReportRow
-from app.domain.entities import Area, Attendance, Place, Role, User
+from app.application.dto import AttendanceFilter, ReportRow, StoredPhoto
+from app.domain.entities import Area, Attendance, OrganizationSettings, Place, Role, User
 from app.domain.errors import (
     DuplicateNameError,
     EnrollmentPhotosMismatchError,
@@ -259,3 +259,30 @@ class InMemoryFaceEmbeddingStore:
         deleted = len(self.rows)
         self.rows.clear()
         return deleted
+
+
+class InMemoryPhotoStorage:
+    """In-memory store of the users' registration photos."""
+
+    def __init__(self):
+        self.photos: dict[str, StoredPhoto] = {}
+
+    def save(self, user_id: str, image: bytes, content_type: str) -> None:
+        self.photos[user_id] = StoredPhoto(image=image, content_type=content_type)
+
+    def get(self, user_id: str) -> StoredPhoto | None:
+        return self.photos.get(user_id)
+
+
+class InMemorySettingsRepository:
+    """In-memory organization settings; defaults until something is saved."""
+
+    def __init__(self):
+        self.saved: OrganizationSettings | None = None
+
+    def get(self) -> OrganizationSettings:
+        return self.saved or OrganizationSettings()
+
+    def save(self, settings: OrganizationSettings) -> OrganizationSettings:
+        self.saved = settings
+        return settings

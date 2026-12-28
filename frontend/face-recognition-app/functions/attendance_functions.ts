@@ -24,6 +24,38 @@ function toIsoDate(date: Date): string {
     return new Date(date).toISOString().slice(0, 10);
 }
 
+// A check-in/out failure: the message to show plus what the scanner needs to
+// decide whether another photo can help.
+export type AttendanceError = Error & {
+    status?: number;
+    detail?: string;
+    network?: boolean;
+};
+
+// Like toApiError, but keeps the HTTP status, the backend detail and whether the server answered.
+function toAttendanceError(error: any, fallback: string): AttendanceError {
+    const detail = error?.response?.data?.detail;
+    return Object.assign(toApiError(error, fallback), {
+        status: error?.response?.status as number | undefined,
+        detail: typeof detail === 'string' ? detail : undefined,
+        network: !error?.response && !!error?.request,
+    });
+}
+
+// Backend details for a photo whose face is unknown or belongs to someone else.
+const FACE_MISS_DETAILS = ['Face not recognized', 'The face does not match the signed-in user'];
+
+// True when another photo may succeed: no face in the photo (422), a face that was
+// not recognized (400), or no answer from the server. Anything else (already checked in,
+// no open check-in, session, service unavailable) will fail again the same way.
+export function isRetryableFaceError(error: unknown): boolean {
+    const failure = error as AttendanceError | undefined;
+    if (!failure) return false;
+    if (failure.network) return true;
+    if (failure.status === 422) return true;
+    return failure.status === 400 && FACE_MISS_DETAILS.includes(failure.detail ?? '');
+}
+
 // Checks in at a place, verifying the face.
 export async function RegisterEntrance(data: AttendanceEntrance): Promise<AttendanceResponse> {
     try {
@@ -33,7 +65,7 @@ export async function RegisterEntrance(data: AttendanceEntrance): Promise<Attend
         const response = await api.post<AttendanceResponse>('/attendance/check-in', formData, MULTIPART_RAW);
         return response.data;
     } catch (error: any) {
-        throw toApiError(error, 'Error al registrar la entrada');
+        throw toAttendanceError(error, 'Error al registrar la entrada');
     }
 }
 
@@ -45,7 +77,7 @@ export async function RegisterExit(data: AttendanceExit): Promise<AttendanceResp
         const response = await api.post<AttendanceResponse>('/attendance/check-out', formData, MULTIPART_RAW);
         return response.data;
     } catch (error: any) {
-        throw toApiError(error, 'Error al registrar la salida');
+        throw toAttendanceError(error, 'Error al registrar la salida');
     }
 }
 

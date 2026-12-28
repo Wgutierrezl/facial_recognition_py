@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.adapters.inbound.http.errors import install_error_handlers
-from app.adapters.inbound.http.routers import attendance, auth, catalog, users
+from app.adapters.inbound.http.routers import attendance, auth, catalog, settings, users
 from app.adapters.inbound.http.schemas import HealthResponse
 
 DESCRIPTION = """
@@ -39,6 +39,12 @@ TAGS = [
         "description": "Areas (departments). Listing is public; creating is admin-only.",
     },
     {"name": "Places", "description": "Work places. Listing is public; creating is admin-only."},
+    {
+        "name": "Settings",
+        "description": (
+            "Organization-wide settings. Any signed-in user reads them; admins change them."
+        ),
+    },
     {"name": "Health", "description": "Liveness probe."},
 ]
 
@@ -81,6 +87,7 @@ def create_api(container: Any, cors_origins: list[str]) -> FastAPI:
         catalog.roles_router,
         catalog.areas_router,
         catalog.places_router,
+        settings.router,
     ):
         app.include_router(router, prefix="/api")
 

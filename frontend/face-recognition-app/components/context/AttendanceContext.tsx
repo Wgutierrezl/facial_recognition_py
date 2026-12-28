@@ -22,6 +22,10 @@ interface AttendanceContextType {
   finishedToday: boolean;
   markEntry: (data: AttendanceEntrance) => Promise<void>;
   markExit: (data: AttendanceExit) => Promise<void>;
+  // Same requests without alerts or reload: they throw the raw error, so the face
+  // scanner can retry a face miss quietly and decide what to show.
+  checkIn: (data: AttendanceEntrance) => Promise<AttendanceResponse>;
+  checkOut: (data: AttendanceExit) => Promise<AttendanceResponse>;
   refreshMyAttendances: () => Promise<void>;
   downloadReport: (data: AttendanceFilter) => Promise<void>;
 }
@@ -80,6 +84,8 @@ export const AttendanceProvider = ({ children }: { children: ReactNode }) => {
         finishedToday: !!actualAttendance && !!actualAttendance.exit_time,
         markEntry,
         markExit,
+        checkIn: RegisterEntrance,
+        checkOut: RegisterExit,
         refreshMyAttendances,
         downloadReport,
       }}

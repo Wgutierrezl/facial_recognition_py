@@ -3,6 +3,7 @@ import {
   GetActualAttendance,
   GetAllAttendance,
   GetMyAttendance,
+  isRetryableFaceError,
   RegisterEntrance,
   RegisterExit,
 } from '@/functions/attendance_functions';
@@ -95,5 +96,52 @@ describe('RegisterExit', () => {
     await expect(RegisterExit({ file: face })).rejects.toThrow(
       'No se pudo conectar con el servidor. Verifica tu conexión.'
     );
+  });
+});
+
+describe('attendance errors keep the HTTP status and detail', () => {
+  it('a rejected check-in carries status and detail', async () => {
+    mockedApi.post.mockRejectedValue(httpError(400, 'Face not recognized'));
+    await expect(RegisterEntrance({ place_id: 3, file: face })).rejects.toMatchObject({
+      message: 'Face not recognized',
+      status: 400,
+      detail: 'Face not recognized',
+    });
+  });
+
+  it('a check-out without an answer is marked as a network error', async () => {
+    mockedApi.post.mockRejectedValue({ request: {}, message: 'Network Error' });
+    await expect(RegisterExit({ file: face })).rejects.toMatchObject({ network: true });
+  });
+});
+
+describe('isRetryableFaceError', () => {
+  // Builds the error RegisterEntrance / RegisterExit throw for an HTTP failure.
+  async function errorFor(rejection: unknown): Promise<unknown> {
+    mockedApi.post.mockRejectedValue(rejection);
+    return RegisterExit({ file: face }).catch((error) => error);
+  }
+
+  it.each([
+    ['422 no face detected', httpError(422, 'No face detected in the image')],
+    ['400 face not recognized', httpError(400, 'Face not recognized')],
+    ['400 face of another user', httpError(400, 'The face does not match the signed-in user')],
+    ['a network error', { request: {}, message: 'Network Error' }],
+  ])('retries %s', async (_case, rejection) => {
+    expect(isRetryableFaceError(await errorFor(rejection))).toBe(true);
+  });
+
+  it.each([
+    ['400 already checked in', httpError(400, 'You already checked in today at 08:00:00')],
+    ['400 no open check-in', httpError(400, 'There is no open check-in for today')],
+    ['401 session expired', httpError(401, 'Could not validate credentials')],
+    ['503 service unavailable', httpError(503, 'Face recognition is unavailable')],
+  ])('stops on %s', async (_case, rejection) => {
+    expect(isRetryableFaceError(await errorFor(rejection))).toBe(false);
+  });
+
+  it('stops on an error that is not an attendance error', () => {
+    expect(isRetryableFaceError(new Error('boom'))).toBe(false);
+    expect(isRetryableFaceError(undefined)).toBe(false);
   });
 });
